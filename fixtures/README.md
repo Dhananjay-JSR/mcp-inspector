@@ -16,6 +16,8 @@ should catch.
 | `no-ui-capability-gate` | UI only when the extension is advertised | APP008 |
 | `cdn-script` | View loads a script from `esm.sh` | APP009 |
 | `external-origin` | View loads fonts from another origin | APP010 |
+| `resource-csp` | resource-level CSP allows `esm.sh`; View also loads `evil.example` | APP010 (`evil.example` only) |
+| `resource-csp-clean` | resource-level CSP allows every external origin | none |
 | `dotted-name` | tool name contains `.` | APP011 |
 | `no-text-content` | result has no text fallback | APP012 |
 | `no-structured-content` | result has only text | APP013 |

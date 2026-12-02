@@ -143,7 +143,11 @@ export function viewChecks(facts: RenderFacts): Finding[] {
     );
   }
 
-  const errors = [...facts.pageErrors, ...facts.consoleErrors];
+  // ResizeObserver reports "loop completed with undelivered notifications"
+  // as a page error even when the View renders correctly.
+  const errors = [...facts.pageErrors, ...facts.consoleErrors].filter(
+    (error) => !/ResizeObserver loop/i.test(error),
+  );
   if (errors.length > 0) {
     out.push(
       finding({

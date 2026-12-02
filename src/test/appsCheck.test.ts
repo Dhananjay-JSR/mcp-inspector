@@ -90,6 +90,25 @@ suite("MCP Apps preflight", () => {
 		assert.deepStrictEqual(ids(result), ["APP010"]);
 	});
 
+	test("APP010 reads the resource CSP and ignores relative assets", async function () {
+		this.timeout(20000);
+		const result = await check("resource-csp");
+
+		assert.deepStrictEqual(ids(result), ["APP010"]);
+		const finding = result.findings.find((item) => item.id === "APP010");
+		assert.ok(finding);
+		assert.match(finding.detail, /https:\/\/evil\.example/);
+		assert.doesNotMatch(finding.detail, /view\.invalid/);
+		assert.doesNotMatch(finding.detail, /https:\/\/esm\.sh/);
+	});
+
+	test("a resource-level CSP suppresses APP010", async function () {
+		this.timeout(20000);
+		const result = await check("resource-csp-clean");
+
+		assert.deepStrictEqual(ids(result), []);
+	});
+
 	test("dotted tool names are reported", async function () {
 		this.timeout(20000);
 		const result = await check("dotted-name");

@@ -24,6 +24,7 @@ export function run(options = {}) {
     viewPath = DEFAULT_VIEW,
     viewText,
     readContents,
+    resourceCsp,
     meta = { ui: { resourceUri: uiUri }, "ui/resourceUri": uiUri },
     toolName = "roll_dice",
     toolResult,
@@ -96,17 +97,21 @@ export function run(options = {}) {
       resources: [{ uri: uiUri, name: "Dice View", mimeType: mime }],
     }),
 
-    "resources/read": () => ({
-      contents:
-        readContents ??
-        [
-          {
-            uri: uiUri,
-            mimeType: mime,
-            text: viewText ?? readFileSync(viewPath, "utf8"),
-          },
-        ],
-    }),
+    "resources/read": () => {
+      if (readContents) {
+        return { contents: readContents };
+      }
+
+      const content = {
+        uri: uiUri,
+        mimeType: mime,
+        text: viewText ?? readFileSync(viewPath, "utf8"),
+      };
+      if (resourceCsp !== undefined) {
+        content._meta = { ui: { csp: resourceCsp } };
+      }
+      return { contents: [content] };
+    },
 
     "tools/call": ({ arguments: args = {} } = {}) => {
       if (typeof toolResult === "function") {

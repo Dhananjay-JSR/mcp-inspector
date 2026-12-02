@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import { MCPInspectorPanel } from "../views/Inspector";
+import { MCPAppViewPanel } from "../views/AppView";
 
 const repo = path.resolve(__dirname, "../..");
 const fixture = path.join(repo, "fixtures/good-dice/server.mjs");
@@ -119,6 +120,59 @@ suite("Render / execution separation", () => {
 				"the recording should include the actual resources/read",
 			);
 		} finally {
+			await panel.handleMCPDisconnect();
+			panel.dispose();
+		}
+	});
+});
+
+suite("App CSP routing", () => {
+	test("an App with external resources opens beside", async function () {
+		this.timeout(30000);
+
+		MCPInspectorPanel.currentPanel?.dispose();
+		MCPInspectorPanel.createOrShow(vscode.Uri.file(repo));
+
+		const panel = MCPInspectorPanel.currentPanel as unknown as PanelInternals;
+		assert.ok(panel, "the inspector panel was not created");
+
+		const messages: Array<{ command: string; data: any }> = [];
+		const webview = panel._panel.webview as unknown as {
+			postMessage(message: { command: string; data: any }): Promise<boolean>;
+		};
+		webview.postMessage = async (message) => {
+			messages.push(message);
+			return true;
+		};
+
+		const panelClass = MCPAppViewPanel as unknown as {
+			show: (...args: unknown[]) => unknown;
+		};
+		const originalShow = panelClass.show;
+		let shown: unknown[] | undefined;
+		panelClass.show = (...args) => {
+			shown = args;
+			return { dispose() {} };
+		};
+
+		try {
+			await panel.handleStdioConnection({
+				command: "node",
+				args: path.join(repo, "fixtures/cdn-script/server.mjs"),
+			});
+			await new Promise((resolve) => setTimeout(resolve, 400));
+
+			await panel.handleRenderApp(uiUri, "inline");
+
+			assert.ok(shown, "an App with external resources should open beside");
+			assert.deepStrictEqual(shown[3], { resourceDomains: ["https://esm.sh"] });
+
+			const status = messages
+				.filter((message) => message.command === "appsStatus")
+				.at(-1);
+			assert.match(status?.data.phase ?? "", /external resources/);
+		} finally {
+			panelClass.show = originalShow;
 			await panel.handleMCPDisconnect();
 			panel.dispose();
 		}

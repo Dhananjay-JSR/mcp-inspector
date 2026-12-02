@@ -9,6 +9,7 @@ import { buildToolArguments, buildToolFields, parseRawArguments } from '@dhananj
 import type { ToolField } from '@dhananjay-jsr/mcp-inspector-core';
 import { uiTemplate } from './uiTemplate.generated';
 import { MCPAppViewPanel } from './AppView';
+import { hasCspDomains } from './appCsp';
 
 const RELAY_BASE_URL = 'https://mcp-relay.dhananjaay.dev';
 const RELAY_REPO_URL = 'https://github.com/Dhananjay-JSR/mcp-inspector-relay';
@@ -564,9 +565,12 @@ export class MCPInspectorPanel {
 				throw new Error('The UI resource returned no HTML.');
 			}
 
-			const csp = toolsForUri
-				.map(tool => (tool._meta as { ui?: { csp?: unknown } } | undefined)?.ui?.csp)
-				.find(Boolean) ?? content?._meta?.ui?.csp;
+			const csp =
+				content?._meta?.ui?.csp ??
+				toolsForUri
+					.map(tool => (tool._meta as { ui?: { csp?: unknown } } | undefined)?.ui?.csp)
+					.find(Boolean);
+			const openBeside = target === 'beside' || hasCspDomains(csp);
 
 			const payload = {
 				uri,
@@ -581,17 +585,23 @@ export class MCPInspectorPanel {
 				error: execution?.error,
 			};
 
-			if (target === 'beside') {
+			if (openBeside) {
 				MCPAppViewPanel.show(
 					this._extensionUri,
 					`MCP App: ${uri}`,
 					payload,
+					csp,
 					(webview, data) => this.handleViewRequest(webview, data),
 					event => this.recordViewEvent(event),
 				);
 				this._panel.webview.postMessage({
 					command: 'appsStatus',
-					data: { phase: `Opened ${uri} beside.` },
+					data: {
+						phase:
+							target === 'beside'
+								? `Opened ${uri} beside.`
+								: `Opened ${uri} beside because it declares external resources.`,
+					},
 				});
 			} else {
 				this._panel.webview.postMessage({ command: 'appsRender', data: payload });

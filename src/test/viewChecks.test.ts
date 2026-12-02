@@ -103,6 +103,17 @@ suite("View checks", () => {
 		assert.deepStrictEqual(ids(result), ["VIEW006"]);
 	});
 
+	test("VIEW006 ignores the benign ResizeObserver warning", () => {
+		const result = viewChecks(
+			facts({
+				pageErrors: ["ResizeObserver loop completed with undelivered notifications."],
+				consoleErrors: ["ResizeObserver loop limit exceeded"],
+			}),
+		);
+
+		assert.deepStrictEqual(ids(result), []);
+	});
+
 	test("VIEW007 when the View violates the CSP", () => {
 		const result = viewChecks(facts({ cspViolations: [{ blockedURI: "https://esm.sh/app.js" }] }));
 
