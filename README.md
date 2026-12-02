@@ -38,12 +38,30 @@ The same core ships as `mcp-inspector`, a headless checker. It asks whether a
 server's MCP Apps metadata will render *before* a host tries, and it never
 opens a browser.
 
+Until the npm package is published, install it from GitHub:
+
 ```bash
-npx @dhananjay-jsr/mcp-inspector apps check 'stdio:"node ./server.mjs"'
-npx @dhananjay-jsr/mcp-inspector apps check https://example.com/mcp --json
-npx @dhananjay-jsr/mcp-inspector tools list 'stdio:"node ./server.mjs"'
-npx @dhananjay-jsr/mcp-inspector apps render 'stdio:"node ./server.mjs"' --out ./render
-npx @dhananjay-jsr/mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
+curl -fsSL https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.ps1 | iex
+```
+
+The installer keeps a checkout in `~/.mcp-inspector/src`, builds the CLI, and
+writes `mcp-inspector` to `~/.local/bin` (macOS/Linux) or
+`%USERPROFILE%\.mcp-inspector\bin` (Windows). Re-run it to update. Override the
+location with `MCP_INSPECTOR_HOME` or `MCP_INSPECTOR_BIN_DIR`, or pin a tag with
+`MCP_INSPECTOR_REF=v1.0.0`.
+
+```bash
+mcp-inspector apps check 'stdio:"node ./server.mjs"'
+mcp-inspector apps check https://example.com/mcp --json
+mcp-inspector tools list 'stdio:"node ./server.mjs"'
+mcp-inspector apps render 'stdio:"node ./server.mjs"' --out ./render
+mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
 ```
 
 - `apps check` runs `APP001`–`APP015` and compares both handshakes: with and
@@ -53,6 +71,8 @@ npx @dhananjay-jsr/mcp-inspector resources read https://example.com/mcp --uri ui
   `--execution <id>`, `--latest`, or `--random` to render with a saved
   execution, or `--run --args '<json>'` (with `--yes` in non-interactive
   terminals) to execute explicitly. Rendering never repeats a saved execution.
+  It needs Chromium: `npx playwright install chromium`. The other commands do
+  not need a browser.
 - `tools call` saves every execution. `executions list` shows them. The history
   lives in `~/.mcp-inspector/executions.json`; set `MCP_INSPECTOR_HISTORY` to
   use another file.
