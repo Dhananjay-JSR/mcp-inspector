@@ -309,6 +309,18 @@ function connect() {
 			setStatus('error', 'Enter the server URL.');
 			return;
 		}
+
+		let parsedUrl = null;
+		try {
+			parsedUrl = new URL(serverUrl);
+		} catch {
+			parsedUrl = null;
+		}
+		if (!parsedUrl || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:')) {
+			setStatus('error', 'Enter a valid http(s) server URL.');
+			return;
+		}
+
 		connectionData = {
 			transport: 'remote',
 			serverUrl,

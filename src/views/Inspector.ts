@@ -449,8 +449,15 @@ export class MCPInspectorPanel {
 
 			let html = content?.text;
 			if (!html && content?.blob) {
-				const bytes = Uint8Array.from(atob(content.blob), char => char.charCodeAt(0));
-				html = new TextDecoder().decode(bytes);
+				// atob and TextDecoder are globals in both Node and the web worker.
+				const decode = (globalThis as any).atob as (value: string) => string;
+				const bytes = Uint8Array.from(decode(content.blob), (char: string) =>
+					char.charCodeAt(0),
+				);
+				const Decoder = (globalThis as any).TextDecoder as new (
+					label?: string,
+				) => { decode(input: Uint8Array): string };
+				html = new Decoder("utf-8").decode(bytes);
 			}
 			if (!html) {
 				throw new Error('The UI resource returned no HTML.');
