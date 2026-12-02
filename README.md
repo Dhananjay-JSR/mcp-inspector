@@ -42,12 +42,20 @@ opens a browser.
 npx @dhananjay-jsr/mcp-inspector apps check 'stdio:"node ./server.mjs"'
 npx @dhananjay-jsr/mcp-inspector apps check https://example.com/mcp --json
 npx @dhananjay-jsr/mcp-inspector tools list 'stdio:"node ./server.mjs"'
+npx @dhananjay-jsr/mcp-inspector apps render 'stdio:"node ./server.mjs"' --out ./render
 npx @dhananjay-jsr/mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
 ```
 
 - `apps check` runs `APP001`–`APP015` and compares both handshakes: with and
   without `io.modelcontextprotocol/ui`. `--call-tools` also exercises
   `tools/call`, which turns on the result checks.
+- `apps render` mounts a View **without calling a tool** by default. Use
+  `--execution <id>`, `--latest`, or `--random` to render with a saved
+  execution, or `--run --args '<json>'` (with `--yes` in non-interactive
+  terminals) to execute explicitly. Rendering never repeats a saved execution.
+- `tools call` saves every execution. `executions list` shows them. The history
+  lives in `~/.mcp-inspector/executions.json`; set `MCP_INSPECTOR_HISTORY` to
+  use another file.
 - Output is JSON when stdout is not a TTY. Force it with `--json`, ask for a
   human summary with `--pretty`, or stream every wire message with `--ndjson`.
 - Exit codes: `0` clean, `1` error findings, `2` could not connect, `3` usage.

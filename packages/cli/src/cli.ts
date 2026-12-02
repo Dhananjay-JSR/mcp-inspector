@@ -1,4 +1,6 @@
+import { createInterface } from "node:readline/promises";
 import { Client } from "@modelcontextprotocol/client";
+import type { CallToolResult } from "@modelcontextprotocol/client";
 import {
   DEFAULT_CLIENT_INFO,
   runAppsCheck,
@@ -14,6 +16,7 @@ import {
 } from "./args";
 import type { FlagValue } from "./args";
 import { bodyText, checkText, toolsText } from "./format";
+import { ExecutionHistory, executionStatus, serverKey } from "./history";
 import { render } from "./render";
 import { resolve } from "node:path";
 import {
@@ -35,6 +38,16 @@ const defaultIO: CliIO = {
 };
 
 class ConnectError extends Error {}
+
+async function confirm(question: string): Promise<boolean> {
+  const readline = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const answer = await readline.question(`${question} [y/N] `);
+    return /^y(es)?$/i.test(answer.trim());
+  } finally {
+    readline.close();
+  }
+}
 
 const HELP = {
   schema: "mcp-inspector/help@1",
@@ -60,9 +73,9 @@ const HELP = {
     {
       name: "apps render",
       usage:
-        "mcp-inspector apps render <server> [--tool <name>] [--args <json>] [--out <dir>]",
+        "mcp-inspector apps render <server> [--uri <ui://…> | --tool <name>] [--out <dir>] [--execution <id> | --latest | --random | --run --args <json> [--yes]]",
       description:
-        "Render a View in a headless browser, write a screenshot and run VIEW001-VIEW010.",
+        "Render a View in a headless browser without calling a tool, using an execution context only when asked.",
     },
     {
       name: "tools list",
@@ -72,7 +85,12 @@ const HELP = {
     {
       name: "tools call",
       usage: "mcp-inspector tools call <server> --tool <name> [--args <json>]",
-      description: "Call one tool and print its result.",
+      description: "Call one tool, print its result, and save the execution.",
+    },
+    {
+      name: "executions list",
+      usage: "mcp-inspector executions list <server>",
+      description: "List the saved executions for a server.",
     },
     {
       name: "resources read",
@@ -142,6 +160,15 @@ const SCHEMAS: Record<string, unknown> = {
       verdict: { type: "object" },
       findings: { type: "array", items: FINDING_SCHEMA },
       height: { type: "number" },
+      execution: {
+        type: ["object", "null"],
+        properties: {
+          id: { type: "string" },
+          toolName: { type: "string" },
+          status: { enum: ["success", "error"] },
+          timestamp: { type: "number" },
+        },
+      },
       files: {
         type: "object",
         required: ["screenshot", "timeline", "findings"],
@@ -166,11 +193,23 @@ const SCHEMAS: Record<string, unknown> = {
   "tools call": {
     schema: "mcp-inspector/tools-call@1",
     type: "object",
-    required: ["schema", "tool", "result"],
+    required: ["schema", "tool", "result", "executionId"],
     properties: {
       schema: { const: "mcp-inspector/tools-call@1" },
       tool: { type: "string" },
       result: { type: "object" },
+      executionId: { type: "string" },
+      execution: { type: "object" },
+    },
+  },
+  "executions list": {
+    schema: "mcp-inspector/executions@1",
+    type: "object",
+    required: ["schema", "server", "executions"],
+    properties: {
+      schema: { const: "mcp-inspector/executions@1" },
+      server: { type: "string" },
+      executions: { type: "array", items: { type: "object" } },
     },
   },
   "resources read": {
@@ -227,6 +266,8 @@ async function dispatch(argv: string[], io: CliIO): Promise<number> {
       return toolsList(server, flags, io);
     case "tools call":
       return toolsCall(server, flags, io);
+    case "executions list":
+      return executionsList(server, flags, io);
     case "resources read":
       return resourcesRead(server, flags, io);
     default:
@@ -295,18 +336,136 @@ async function appsRender(
   io: CliIO,
 ): Promise<number> {
   const spec = parseServerSpec(server, flagStrings(flags, "header"));
-  const args = parseJsonObject(flagStringFlag(flags, "args") ?? "{}");
   const outDir = resolve(flagStringFlag(flags, "out") ?? "mcp-inspector-render");
   const tool = flagStringFlag(flags, "tool");
+  const uri = flagStringFlag(flags, "uri");
+  const executionId = flagStringFlag(flags, "execution");
+  const latest = flagBool(flags, "latest");
+  const random = flagBool(flags, "random");
+  const run = flagBool(flags, "run");
+  const yes = flagBool(flags, "yes");
 
-  const result = await render({ spec, tool, args, outDir });
+  if ([Boolean(executionId), latest, random, run].filter(Boolean).length > 1) {
+    throw new UsageError(
+      "Use only one of --run, --execution, --latest, or --random.",
+    );
+  }
+  if (flagStringFlag(flags, "args") !== undefined && !run) {
+    throw new UsageError("--args requires --run.");
+  }
+  if (yes && !run) {
+    throw new UsageError("--yes requires --run.");
+  }
+
+  const history = new ExecutionHistory();
+  const serverName = serverKey(spec);
+
+  const resolveExecution = async (context: {
+    client: Client;
+    tools: Array<{ name: string; _meta?: unknown }>;
+    tool: { name: string; _meta?: unknown };
+    uri: string;
+  }) => {
+    const appToolNames = new Set(
+      context.tools
+        .filter((candidate) => toolUiUri(candidate) === context.uri)
+        .map((candidate) => candidate.name),
+    );
+
+    if (run) {
+      const appTools = context.tools.filter(
+        (candidate) => toolUiUri(candidate) === context.uri,
+      );
+      if (appTools.length > 1 && !flagStringFlag(flags, "tool")) {
+        throw new UsageError(
+          `Multiple tools are linked to ${context.uri}. Pass --tool <name> to choose one.`,
+        );
+      }
+
+      if (!yes) {
+        if (!process.stdin.isTTY) {
+          throw new UsageError(
+            "Refusing to execute a tool in a non-interactive terminal. Pass --yes, or use `tools call` explicitly.",
+          );
+        }
+        const approved = await confirm(
+          `Run ${context.tool.name}? This may mutate server state.`,
+        );
+        if (!approved) {
+          throw new UsageError("Cancelled.");
+        }
+      }
+
+      const args = parseJsonObject(flagStringFlag(flags, "args") ?? "{}");
+      const startedAt = Date.now();
+      const result = (await context.client.callTool({
+        name: context.tool.name,
+        arguments: args,
+      })) as CallToolResult;
+
+      return history.add({
+        server: serverName,
+        toolName: context.tool.name,
+        arguments: args,
+        result,
+        status: executionStatus(result),
+        duration: Date.now() - startedAt,
+        source: "run-and-render",
+      });
+    }
+
+    if (executionId) {
+      const execution = history.get(executionId, serverName);
+      if (!execution) {
+        throw new UsageError(
+          `Execution ${executionId} was not found for this server.`,
+        );
+      }
+      if (!appToolNames.has(execution.toolName)) {
+        throw new UsageError(
+          `Execution ${executionId} is for ${execution.toolName}, which is not linked to ${context.uri}.`,
+        );
+      }
+      return execution;
+    }
+
+    if (latest || random) {
+      const execution = random
+        ? history.random(serverName, appToolNames)
+        : history.latest(serverName, appToolNames);
+      if (!execution) {
+        throw new UsageError(
+          `No ${random ? "recent" : "latest"} execution for this App. Run the tool with --run, or use tools call first.`,
+        );
+      }
+      return execution;
+    }
+
+    return undefined;
+  };
+
+  const result = await render({ spec, tool, uri, outDir, resolveExecution });
+  const execution = result.execution;
   const code = result.findings.some((finding) => finding.severity === "error")
     ? 1
     : 0;
+  const executionSummary = execution
+    ? {
+        id: execution.id,
+        toolName: execution.toolName,
+        status: execution.status,
+        timestamp: execution.timestamp,
+      }
+    : null;
 
   const text = [
     checkText(result, "MCP Inspector: apps render"),
     "",
+    `execution: ${
+      execution
+        ? `${execution.toolName} · ${execution.id}`
+        : "none (initialize only)"
+    }`,
     `height: ${result.height}px`,
     "files:",
     `  screenshot: ${result.files.screenshot}`,
@@ -323,6 +482,7 @@ async function appsRender(
       verdict: result.verdict,
       findings: result.findings,
       height: result.height,
+      execution: executionSummary,
       files: result.files,
     },
     text,
@@ -369,21 +529,81 @@ async function toolsCall(
   }
 
   const args = parseJsonObject(flagStringFlag(flags, "args") ?? "{}");
+  const history = new ExecutionHistory();
   const { client, close } = await connectClient(spec);
 
   try {
-    const result = await client.callTool({ name: tool, arguments: args });
-    const failed = (result as { isError?: boolean }).isError === true;
+    const startedAt = Date.now();
+    const result = (await client.callTool({
+      name: tool,
+      arguments: args,
+    })) as CallToolResult;
+    const execution = history.add({
+      server: serverKey(spec),
+      toolName: tool,
+      arguments: args,
+      result,
+      status: executionStatus(result),
+      duration: Date.now() - startedAt,
+      source: "manual",
+    });
+    const failed = execution.status === "error";
+
     print(
       io,
       flags,
-      { schema: "mcp-inspector/tools-call@1", tool, result },
-      bodyText(result),
+      {
+        schema: "mcp-inspector/tools-call@1",
+        tool,
+        result,
+        executionId: execution.id,
+        execution: {
+          id: execution.id,
+          status: execution.status,
+          timestamp: execution.timestamp,
+          duration: execution.duration,
+        },
+      },
+      `${bodyText(result)}\nexecution: ${execution.id}`,
     );
     return failed ? 1 : 0;
   } finally {
     await close();
   }
+}
+
+async function executionsList(
+  server: string | undefined,
+  flags: Record<string, FlagValue>,
+  io: CliIO,
+): Promise<number> {
+  const spec = parseServerSpec(server, flagStrings(flags, "header"));
+  const history = new ExecutionHistory();
+  const serverName = serverKey(spec);
+  const executions = history.list(serverName);
+
+  const text = executions.length
+    ? executions
+        .map(
+          (execution) =>
+            `${execution.id}  ${execution.toolName}  ${execution.status}` +
+            `${execution.duration !== undefined ? `  ${execution.duration}ms` : ""}` +
+            `  ${new Date(execution.timestamp).toISOString()}`,
+        )
+        .join("\n")
+    : "No executions for this server.";
+
+  print(
+    io,
+    flags,
+    {
+      schema: "mcp-inspector/executions@1",
+      server: serverName,
+      executions,
+    },
+    text,
+  );
+  return 0;
 }
 
 async function resourcesRead(
@@ -537,6 +757,13 @@ function helpText(): string {
       .join("; ")}.`,
   );
   return lines.join("\n");
+}
+
+function toolUiUri(tool: { _meta?: unknown }): string | undefined {
+  const meta = tool._meta as
+    | { ui?: { resourceUri?: string }; "ui/resourceUri"?: string }
+    | undefined;
+  return meta?.ui?.resourceUri ?? meta?.["ui/resourceUri"];
 }
 
 function flagStringFlag(
