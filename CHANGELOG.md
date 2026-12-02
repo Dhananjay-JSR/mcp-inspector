@@ -1,3 +1,26 @@
+## [1.0.0](https://github.com/[secure]/mcp-[secure]/compare/v0.9.0...v1.0.0) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* Apps are grouped by ui:// and require an explicit
+execution context; rendering no longer runs a tool. CLI `apps render`
+no longer accepts `--args` without `--run`, and View checks require the
+new render pipeline.
+
+* feat(cli): add source installers for macOS and Windows
+
+Add install-cli.sh and install-cli.ps1. They clone or update a managed
+checkout, build the CLI, and install a mcp-[secure] command in the
+user's bin directory. Re-running the installer updates the checkout.
+Document the one-liners in the README.
+* [secure]-first MCP Apps checker (#48)
+
+### Features
+
+* add MCP Apps findings and View render to the [secure] ([#51](https://github.com/[secure]/mcp-[secure]/issues/51)) ([f2619a1](https://github.com/[secure]/mcp-[secure]/commit/f2619a1afc88ac13b5d1856e6904b61e6656a335))
+* [secure]-first MCP Apps checker ([#48](https://github.com/[secure]/mcp-[secure]/issues/48)) ([7821fe7](https://github.com/[secure]/mcp-[secure]/commit/7821fe7706d0ff4c4925d083e904963d7052b8bd))
+* **render:** headless View checks and screenshot ([#49](https://github.com/[secure]/mcp-[secure]/issues/49)) ([827eed5](https://github.com/[secure]/mcp-[secure]/commit/827eed52c8c8db755b312c5a517c2e2280d2cc20))
+
 ## [0.9.0](https://github.com/[secure]/mcp-[secure]/compare/v0.8.0...v0.9.0) (2026-11-06)
 
 ### Features
