@@ -369,6 +369,15 @@ export class MCPClient implements IMCPClient {
     return this.mcp.readResource({ uri });
   }
 
+  async refreshTools(): Promise<Tool[]> {
+    if (!this.transport) {
+      return [];
+    }
+    const result = await this.mcp.listTools();
+    this.tools = result.tools.map(toTool);
+    return this.tools;
+  }
+
   async disconnect(): Promise<void> {
     if (this.transport) {
       await this.mcp.close();

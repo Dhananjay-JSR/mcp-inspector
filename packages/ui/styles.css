@@ -860,3 +860,51 @@ pre {
 .app-view-page {
 	margin: 0;
 }
+
+.section-hint {
+	margin: 4px 0 10px;
+	font-size: 12px;
+	opacity: 0.75;
+}
+
+.section-hint .vis-chip {
+	vertical-align: baseline;
+}
+
+.vis-chip {
+	cursor: help;
+}
+
+.vis-invalid {
+	background: var(--vscode-inputValidation-errorBackground, #f8514933);
+	color: var(--vscode-errorForeground, #f85149);
+}
+
+.tool-note {
+	margin-left: 8px;
+	font-size: 11px;
+	color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.not-callable {
+	margin-left: 4px;
+	font-size: 10px;
+	color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.app-card-access {
+	margin: 2px 0 8px;
+	font-size: 12px;
+	opacity: 0.8;
+}
+
+.app-card-access.warn {
+	color: var(--vscode-editorWarning-foreground, #d29922);
+	opacity: 1;
+}
+
+.tools-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}

@@ -63,6 +63,9 @@ export class MCPInspectorPanel {
                     case 'checkApps':
                         await this.handleAppsCheck();
                         break;
+                    case 'refresh':
+                        await this.handleRefresh();
+                        break;
                     case 'renderApps':
                         await this.handleRenderApps(
                             message.data?.tool,
@@ -396,6 +399,34 @@ export class MCPInspectorPanel {
 			this._panel.webview.postMessage({ command: 'appsRender', data: null });
 		}
     }
+
+	private async handleRefresh() {
+		if (!this._mcpClient) {
+			return;
+		}
+
+		this._panel.webview.postMessage({
+			command: 'appsStatus',
+			data: { phase: 'Refreshing tools and MCP Apps…' },
+		});
+
+		try {
+			const tools = await this._mcpClient.refreshTools();
+			this._panel.webview.postMessage({
+				command: 'toolsUpdated',
+				data: { tools },
+			});
+			await this.handleAppsCheck();
+		} catch (error) {
+			this._panel.webview.postMessage({
+				command: 'appsStatus',
+				data: {
+					phase: `Refresh failed: ${error instanceof Error ? error.message : String(error)}`,
+					failed: true,
+				},
+			});
+		}
+	}
 
 	private async handleAppsCheck() {
 		if (!this._mcpClient) {

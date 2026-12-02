@@ -96,7 +96,9 @@ class ViewHost {
     }
     this.pending.delete(data.id);
     if (data.error) {
-      entry.reject(new Error(data.error.message || "View request failed"));
+      const message = data.error.message || "View request failed";
+      this.onIssue?.("tool", { message });
+      entry.reject(new Error(message));
     } else {
       entry.resolve(data.result);
     }

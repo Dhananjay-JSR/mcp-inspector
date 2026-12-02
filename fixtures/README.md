@@ -20,6 +20,8 @@ should catch.
 | `no-text-content` | result has no text fallback | APP012 |
 | `no-structured-content` | result has only text | APP013 |
 | `invalid-visibility` | `visibility: ["llm"]` | APP014 |
+| `app-only` | `visibility: ["app"]` | hidden from the model, callable by the View |
+| `model-only` | `visibility: ["model"]` | View `tools/call` is rejected |
 | `empty-html` | `resources/read` returns empty HTML | APP003 |
 
 More fixtures land with `VIEW001`–`VIEW010`; each one will get its own

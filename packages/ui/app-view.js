@@ -35,6 +35,11 @@ onAny((message) => {
 					`CSP blocked: ${(issue && issue.violatedDirective) || "resource"}`,
 					true,
 				);
+			} else if (kind === "tool") {
+				setStatus(
+					`Tool call rejected: ${(issue && issue.message) || "unknown"}`,
+					true,
+				);
 			}
 		},
 	});

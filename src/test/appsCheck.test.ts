@@ -160,6 +160,21 @@ suite("MCP Apps live session", () => {
 		}
 	});
 
+	test("refreshTools re-lists tools on the live client", async function () {
+		this.timeout(20000);
+		const client = new MCPClient();
+
+		try {
+			const connection = await client.connectToStdio("node", fixture("good-dice"));
+			assert.strictEqual(connection.success, true, connection.error);
+
+			const tools = await client.refreshTools();
+			assert.deepStrictEqual(tools.map((tool) => tool.name), ["roll_dice"]);
+		} finally {
+			await client.disconnect();
+		}
+	});
+
 	test("checkApps reports no findings for good-dice", async function () {
 		this.timeout(20000);
 		const client = new MCPClient();
