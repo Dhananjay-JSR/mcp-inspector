@@ -880,14 +880,38 @@ function setProtocolView(view) {
 	renderProtocol();
 }
 
+function toggleProtocol(force) {
+	const drawer = document.getElementById('protocolDrawer');
+	if (!drawer) {
+		return;
+	}
+
+	const open = typeof force === 'boolean' ? force : drawer.hidden;
+	drawer.hidden = !open;
+
+	const toggle = document.getElementById('protocolToggle');
+	if (toggle) {
+		toggle.classList.toggle('active', open);
+		toggle.setAttribute('aria-expanded', String(open));
+	}
+
+	if (open) {
+		renderProtocol();
+	}
+}
+
 function renderProtocol() {
 	const list = document.getElementById('protocolList');
 	const count = document.getElementById('protocolCount');
+	const badge = document.getElementById('protocolBadge');
 	if (!list || !count) {
 		return;
 	}
 
 	count.textContent = String(protocolEvents.length);
+	if (badge) {
+		badge.textContent = String(protocolEvents.length);
+	}
 	document.getElementById('protocolHierarchyButton')?.classList.toggle(
 		'active',
 		protocolView === 'hierarchical',
@@ -896,6 +920,11 @@ function renderProtocol() {
 		'active',
 		protocolView === 'raw',
 	);
+
+	const drawer = document.getElementById('protocolDrawer');
+	if (drawer && drawer.hidden) {
+		return;
+	}
 
 	list.replaceChildren();
 	if (protocolEvents.length === 0) {
@@ -1102,6 +1131,7 @@ onAny(message => {
 				connectedTransport = '';
 				executions = [];
 				protocolEvents = [];
+				toggleProtocol(false);
 				renderExecutions();
 				renderProtocol();
 				renderAppsFindings(null);
@@ -1672,6 +1702,8 @@ Object.assign(window, {
 	pickCommand,
 	refreshAll,
 	renderApps,
+	setProtocolView,
+	toggleProtocol,
 	pickTlsFile,
 	retryConnection,
 	retryTool,

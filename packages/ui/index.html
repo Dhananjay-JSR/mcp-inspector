@@ -137,6 +137,7 @@
 				<h2>Tools</h2>
 				<div class="tools-header-actions">
 					<span id="toolCount" class="tool-count"></span>
+					<button type="button" class="secondary" id="protocolToggle" onclick="toggleProtocol()" aria-expanded="false">Protocol <span id="protocolBadge" class="protocol-badge">0</span></button>
 					<button type="button" class="secondary" id="refreshButton" onclick="refreshAll()">Refresh</button>
 				</div>
 			</div>
@@ -161,15 +162,22 @@
 			<div id="executionsList" class="executions-list"></div>
 		</details>
 
-		<details id="protocolPanel" class="section-panel">
-			<summary>Protocol <span id="protocolCount" class="tool-count"></span></summary>
+	</div>
+
+	<aside id="protocolDrawer" class="protocol-drawer" hidden>
+		<div class="protocol-drawer-header">
+			<div class="protocol-drawer-title">
+				<strong>Protocol</strong>
+				<span id="protocolCount" class="tool-count"></span>
+			</div>
 			<div class="protocol-toolbar">
 				<button type="button" class="secondary" id="protocolHierarchyButton" onclick="setProtocolView('hierarchical')">Hierarchy</button>
 				<button type="button" class="secondary" id="protocolRawButton" onclick="setProtocolView('raw')">Raw</button>
+				<button type="button" class="secondary" onclick="toggleProtocol(false)">Close</button>
 			</div>
-			<div id="protocolList" class="protocol-list"></div>
-		</details>
-	</div>
+		</div>
+		<div id="protocolList" class="protocol-list"></div>
+	</aside>
 
 	<!-- Tool Execution Modal -->
 	<div id="toolModal" class="modal">
