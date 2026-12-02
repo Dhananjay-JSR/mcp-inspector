@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{CSP_SOURCE}} data:; style-src {{CSP_SOURCE}} 'unsafe-inline'; script-src {{CSP_SOURCE}} 'unsafe-inline'; font-src {{CSP_SOURCE}};">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{CSP_SOURCE}} data:; style-src {{CSP_SOURCE}} 'unsafe-inline'; script-src {{CSP_SOURCE}} 'unsafe-inline'; font-src {{CSP_SOURCE}}; frame-src 'self' about: data: blob:;">
 	<title>MCP Inspector</title>
 	<link rel="stylesheet" href="{{STYLE_URI}}">
 </head>
@@ -11,8 +11,9 @@
 	<div class="container">
 		<header class="page-header">
 			<h1>MCP Inspector</h1>
-			<p class="page-subtitle">Connect to an MCP server, inspect its tools, and call them with your own arguments.</p>
+			<p class="page-subtitle">Inspect a server’s tools and MCP Apps.</p>
 		</header>
+		<div id="connectionSetup">
 		<div class="form-group">
 			<label for="transportType">Server type</label>
 			<select id="transportType" onchange="handleTransportChange()">
@@ -90,10 +91,12 @@
 			</div>
 		</div>
 
+		</div>
 		<div class="button-row">
 			<button id="connectButton" onclick="connect()">
 				<span id="connectButtonText">Connect</span>
 			</button>
+			<button id="changeConnectionButton" type="button" class="secondary" onclick="changeConnection()">Change</button>
 		</div>
 
 		<div id="statusPanel" class="status">
@@ -131,12 +134,50 @@
 
 		<div id="toolsContainer" class="tools-container">
 			<div class="tools-header">
-				<h2>Available tools</h2>
-				<span id="toolCount" class="tool-count"></span>
+				<h2>Tools</h2>
+				<div class="tools-header-actions">
+					<span id="toolCount" class="tool-count"></span>
+					<button type="button" class="secondary" id="protocolToggle" onclick="toggleProtocol()" aria-expanded="false">Protocol <span id="protocolBadge" class="protocol-badge">0</span></button>
+					<button type="button" class="secondary" id="refreshButton" onclick="refreshAll()">Refresh</button>
+				</div>
 			</div>
 			<div id="toolsList"></div>
 		</div>
+
+		<div id="appsPanel" class="apps-panel" hidden>
+			<div class="apps-header">
+				<div class="apps-title">
+					<h2>MCP Apps</h2>
+					<span id="appsCount" class="tool-count"></span>
+				</div>
+			</div>
+			<div id="appsSummary" class="apps-summary"></div>
+			<div id="appsList" class="apps-list"></div>
+			<div id="appsSectionFindings" class="apps-findings"></div>
+			<div id="appView" class="app-view" hidden></div>
+		</div>
+
+		<details id="executionsPanel" class="section-panel">
+			<summary>Executions <span id="executionCount" class="tool-count"></span></summary>
+			<div id="executionsList" class="executions-list"></div>
+		</details>
+
 	</div>
+
+	<aside id="protocolDrawer" class="protocol-drawer" hidden>
+		<div class="protocol-drawer-header">
+			<div class="protocol-drawer-title">
+				<strong>Protocol</strong>
+				<span id="protocolCount" class="tool-count"></span>
+			</div>
+			<div class="protocol-toolbar">
+				<button type="button" class="secondary" id="protocolHierarchyButton" onclick="setProtocolView('hierarchical')">Hierarchy</button>
+				<button type="button" class="secondary" id="protocolRawButton" onclick="setProtocolView('raw')">Raw</button>
+				<button type="button" class="secondary" onclick="toggleProtocol(false)">Close</button>
+			</div>
+		</div>
+		<div id="protocolList" class="protocol-list"></div>
+	</aside>
 
 	<!-- Tool Execution Modal -->
 	<div id="toolModal" class="modal">
@@ -149,6 +190,10 @@
 						<label class="tool-mode-label">
 							<input type="checkbox" id="rawMode" onchange="toggleRawMode()">
 							Raw JSON
+						</label>
+						<label class="tool-mode-label" id="renderAfterRunLabel" hidden>
+							<input type="checkbox" id="renderAfterRun">
+							Render app after run
 						</label>
 					</div>
 					<div id="toolErrors" class="tool-errors" role="alert" hidden></div>

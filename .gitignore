@@ -2,8 +2,11 @@ out
 dist
 node_modules
 .vscode-test/
+.vscode-test
 .vscode-test-web/
+.vscode-test-web
 *.vsix
 fixtures/**/flow.log
 src/views/uiTemplate.generated.ts
 dist/ui/
+src/views/appViewTemplate.generated.ts

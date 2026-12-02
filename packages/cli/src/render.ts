@@ -18,17 +18,29 @@ import type {
   RenderFacts,
   ServerIdentity,
   TimelineEvent,
+  ToolExecution,
   Verdict,
 } from "@dhananjay-jsr/mcp-inspector-core";
 import { createTransport, transportKinds } from "./server";
 import type { ServerSpec } from "./server";
 
+export interface RenderContext {
+  client: Client;
+  tools: Tool[];
+  tool: Tool;
+  uri: string;
+}
+
 export interface RenderOptions {
   spec: ServerSpec;
   tool?: string;
-  args: Record<string, unknown>;
+  uri?: string;
   outDir: string;
   timeoutMs?: number;
+  /** Render with this execution; no tool is called. */
+  execution?: ToolExecution;
+  /** Resolve an execution after the server and App are known. */
+  resolveExecution?: (context: RenderContext) => Promise<ToolExecution | undefined>;
 }
 
 export interface RenderResult {
@@ -41,6 +53,7 @@ export interface RenderResult {
     timeline: string;
     findings: string;
   };
+  execution?: ToolExecution;
   recording: TimelineEvent[];
 }
 
@@ -115,6 +128,72 @@ function hostPageScript(): string {
   return readFileSync(join(__dirname, "host-page.js"), "utf8");
 }
 
+function resolveRenderTarget(
+  tools: Tool[],
+  options: RenderOptions,
+): { tool: Tool; uri: string } {
+  if (options.tool) {
+    const tool = tools.find((candidate) => candidate.name === options.tool);
+    if (!tool) {
+      throw new Error(`Tool ${options.tool} was not found.`);
+    }
+    const uri = uiUriOf(tool);
+    if (!uri) {
+      throw new Error(`${tool.name} does not declare a UI resource.`);
+    }
+    if (options.uri && options.uri !== uri) {
+      throw new Error(`${tool.name} declares ${uri}, not ${options.uri}.`);
+    }
+    return { tool, uri };
+  }
+
+  if (options.uri) {
+    const tool = tools.find((candidate) => uiUriOf(candidate) === options.uri);
+    if (!tool) {
+      throw new Error(`No tool declares ${options.uri}.`);
+    }
+    return { tool, uri: options.uri };
+  }
+
+  const uris = Array.from(
+    new Set(
+      tools
+        .map((candidate) => uiUriOf(candidate))
+        .filter((uri): uri is string => Boolean(uri)),
+    ),
+  );
+
+  if (uris.length === 0) {
+    throw new Error("No tool declares _meta.ui.resourceUri.");
+  }
+  if (uris.length > 1) {
+    throw new Error(
+      `Multiple MCP Apps: ${uris.join(", ")}. Pass --uri or --tool.`,
+    );
+  }
+
+  const uri = uris[0];
+  const tool = tools.find((candidate) => uiUriOf(candidate) === uri);
+  if (!tool) {
+    throw new Error(`No tool declares ${uri}.`);
+  }
+  return { tool, uri };
+}
+
+function executionResult(execution: ToolExecution): CallToolResult {
+  return (
+    execution.result ?? {
+      content: [
+        {
+          type: "text",
+          text: execution.error || "Tool failed",
+        },
+      ],
+      isError: execution.status === "error",
+    }
+  );
+}
+
 export async function render(options: RenderOptions): Promise<RenderResult> {
   const { client, recording } = await connect(options.spec);
 
@@ -123,33 +202,15 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
 
   try {
     const tools = (await client.listTools()).tools;
-    const tool =
-      (options.tool
-        ? tools.find((candidate) => candidate.name === options.tool)
-        : tools.find((candidate) => uiUriOf(candidate))) ??
-      tools.find((candidate) => uiUriOf(candidate));
-
-    if (!tool) {
-      throw new Error(
-        options.tool
-          ? `Tool ${options.tool} was not found.`
-          : "No tool declares _meta.ui.resourceUri.",
-      );
-    }
-
-    const uri = uiUriOf(tool);
-    if (!uri) {
-      throw new Error(`${tool.name} does not declare a UI resource.`);
-    }
+    const { tool, uri } = resolveRenderTarget(tools, options);
+    const execution = options.resolveExecution
+      ? await options.resolveExecution({ client, tools, tool, uri })
+      : options.execution;
 
     const resource = await client.readResource({ uri });
     const content = resource.contents[0] as Json;
     const html = viewHtml(resource.contents as Json[]);
     const csp = cspOf(tool, content);
-    const result = (await client.callTool({
-      name: tool.name,
-      arguments: options.args,
-    })) as CallToolResult;
 
     browser = await launch();
     page = await browser.newPage({ viewport: { width: 900, height: 800 } });
@@ -211,14 +272,20 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
         )
         .catch(() => {});
 
-      await page.evaluate(
-        (args) => (window as Json).__send("ui/notifications/tool-input", { arguments: args }),
-        options.args,
-      );
-      await page.evaluate(
-        (callResult) => (window as Json).__send("ui/notifications/tool-result", callResult),
-        result,
-      );
+      if (execution) {
+        await page.evaluate(
+          (args) =>
+            (window as Json).__send("ui/notifications/tool-input", {
+              arguments: args,
+            }),
+          execution.arguments,
+        );
+        await page.evaluate(
+          (callResult) =>
+            (window as Json).__send("ui/notifications/tool-result", callResult),
+          executionResult(execution),
+        );
+      }
 
       await page
         .waitForFunction("(window.__state && window.__state.height) > 0", undefined, {
@@ -257,7 +324,14 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
       unansweredRequests: facts.unansweredRequests,
       hostCapabilities: facts.hostCapabilities,
       viewRequests: facts.viewRequests,
-      tool: { name: tool.name, visibility: visibilityOf(tool) },
+      tool: {
+        name: execution?.toolName ?? tool.name,
+        visibility: visibilityOf(
+          (execution &&
+            tools.find((candidate) => candidate.name === execution.toolName)) ||
+            tool,
+        ),
+      },
       toolCallFailures: facts.toolCallFailures,
     };
 
@@ -287,6 +361,14 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
       verdict,
       findings,
       height: facts.height,
+      execution: execution
+        ? {
+            id: execution.id,
+            toolName: execution.toolName,
+            status: execution.status,
+            timestamp: execution.timestamp,
+          }
+        : null,
       files: { screenshot, timeline, findings: findingsPath },
     };
     writeFileSync(findingsPath, JSON.stringify(document, null, 2) + "\n");
@@ -297,6 +379,7 @@ export async function render(options: RenderOptions): Promise<RenderResult> {
       verdict,
       height: facts.height,
       files: { screenshot, timeline, findings: findingsPath },
+      execution,
       recording: recording.events,
     };
   } finally {

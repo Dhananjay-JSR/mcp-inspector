@@ -8,18 +8,47 @@ import { chromium } from "playwright-core";
 const repo = path.resolve(__dirname, "../..");
 const cli = path.join(repo, "packages/cli/dist/cli.js");
 
-function run(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+function run(
+	args: string[],
+	env: Record<string, string> = {},
+): Promise<{ code: number; stdout: string; stderr: string }> {
 	return new Promise((resolve) => {
-		execFile("node", [cli, ...args], { cwd: repo }, (error, stdout, stderr) => {
+		execFile(
+			"node",
+			[cli, ...args],
+			{ cwd: repo, env: { ...process.env, ...env } },
+			(error, stdout, stderr) => {
 			const code =
 				error && typeof (error as { code?: unknown }).code === "number"
 					? ((error as { code: number }).code)
 					: error
 						? 1
 						: 0;
-			resolve({ code, stdout, stderr });
-		});
+				resolve({ code, stdout, stderr });
+			},
+		);
 	});
+}
+
+function historyFile(label: string): string {
+	return path.join(
+		fs.mkdtempSync(path.join(os.tmpdir(), `mcp-inspector-history-${label}-`)),
+		"executions.json",
+	);
+}
+
+function toolCalls(timelinePath: string): number {
+	const events = fs
+		.readFileSync(timelinePath, "utf8")
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line));
+	return events.filter(
+		(event) =>
+			event.channel === "server" &&
+			event.dir === "out" &&
+			event.msg?.method === "tools/call",
+	).length;
 }
 
 suite("CLI", () => {
@@ -136,20 +165,29 @@ suite("CLI render", () => {
 		}
 
 		const out = outputDir("good");
-		const result = await run([
-			"apps",
-			"render",
-			"stdio:node fixtures/good-dice/server.mjs",
-			"--out",
-			out,
-			"--json",
-		]);
+		const result = await run(
+			[
+				"apps",
+				"render",
+				"stdio:node fixtures/good-dice/server.mjs",
+				"--run",
+				"--yes",
+				"--args",
+				'{"sides":6}',
+				"--out",
+				out,
+				"--json",
+			],
+			{ MCP_INSPECTOR_HISTORY: historyFile("good") },
+		);
 
 		assert.strictEqual(result.code, 0, result.stderr);
 		const output = JSON.parse(result.stdout);
 		assert.strictEqual(output.schema, "mcp-inspector/apps-render@1");
 		assert.ok(output.height > 0, "the View should report a height");
 		assert.deepStrictEqual(output.findings, []);
+		assert.ok(output.execution, "run & render should return its execution");
+		assert.strictEqual(toolCalls(output.files.timeline), 1);
 		assert.ok(fs.statSync(output.files.screenshot).size > 0);
 		assert.ok(fs.existsSync(output.files.timeline));
 		assert.ok(fs.existsSync(output.files.findings));
@@ -225,5 +263,120 @@ suite("CLI render", () => {
 			output.findings.some((finding: { id: string }) => finding.id === "VIEW007"),
 			JSON.stringify(output.findings.map((finding: { id: string }) => finding.id)),
 		);
+	});
+});
+
+suite("CLI render context", () => {
+	test("render without execution does not call a tool", async function () {
+		this.timeout(60000);
+		if (!browserAvailable) {
+			this.skip();
+		}
+
+		const out = outputDir("no-exec");
+		const result = await run(
+			[
+				"apps",
+				"render",
+				"stdio:node fixtures/good-dice/server.mjs",
+				"--out",
+				out,
+				"--json",
+			],
+			{ MCP_INSPECTOR_HISTORY: historyFile("no-exec") },
+		);
+
+		assert.strictEqual(result.code, 0, result.stderr);
+		const output = JSON.parse(result.stdout);
+		assert.strictEqual(output.execution, null);
+		assert.strictEqual(toolCalls(output.files.timeline), 0);
+	});
+
+	test("a previous execution can be reused without calling the tool", async function () {
+		this.timeout(60000);
+		if (!browserAvailable) {
+			this.skip();
+		}
+
+		const history = historyFile("reuse");
+		const call = await run(
+			[
+				"tools",
+				"call",
+				"stdio:node fixtures/good-dice/server.mjs",
+				"--tool",
+				"roll_dice",
+				"--args",
+				'{"sides":6}',
+				"--json",
+			],
+			{ MCP_INSPECTOR_HISTORY: history },
+		);
+		assert.strictEqual(call.code, 0, call.stderr);
+		const executionId = JSON.parse(call.stdout).executionId;
+		assert.ok(executionId);
+
+		const out = outputDir("reuse");
+		const result = await run(
+			[
+				"apps",
+				"render",
+				"stdio:node fixtures/good-dice/server.mjs",
+				"--execution",
+				executionId,
+				"--out",
+				out,
+				"--json",
+			],
+			{ MCP_INSPECTOR_HISTORY: history },
+		);
+
+		assert.strictEqual(result.code, 0, result.stderr);
+		const output = JSON.parse(result.stdout);
+		assert.strictEqual(output.execution.id, executionId);
+		assert.strictEqual(toolCalls(output.files.timeline), 0);
+
+		for (const mode of ["--latest", "--random"]) {
+			const selected = await run(
+				[
+					"apps",
+					"render",
+					"stdio:node fixtures/good-dice/server.mjs",
+					mode,
+					"--out",
+					outputDir("reuse-" + mode.slice(2)),
+					"--json",
+				],
+				{ MCP_INSPECTOR_HISTORY: history },
+			);
+			assert.strictEqual(selected.code, 0, selected.stderr);
+			const selectedOutput = JSON.parse(selected.stdout);
+			assert.strictEqual(selectedOutput.execution.id, executionId);
+			assert.strictEqual(toolCalls(selectedOutput.files.timeline), 0);
+		}
+
+		const listed = await run(
+			["executions", "list", "stdio:node fixtures/good-dice/server.mjs", "--json"],
+			{ MCP_INSPECTOR_HISTORY: history },
+		);
+		assert.strictEqual(listed.code, 0, listed.stderr);
+		assert.strictEqual(JSON.parse(listed.stdout).executions.length, 1);
+	});
+
+	test("--run without --yes fails in a non-interactive terminal", async function () {
+		this.timeout(30000);
+		const result = await run(
+			[
+				"apps",
+				"render",
+				"stdio:node fixtures/good-dice/server.mjs",
+				"--run",
+				"--json",
+			],
+			{ MCP_INSPECTOR_HISTORY: historyFile("confirm") },
+		);
+
+		assert.strictEqual(result.code, 3);
+		assert.match(result.stderr, /--yes/);
 	});
 });

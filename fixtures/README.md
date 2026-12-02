@@ -20,10 +20,33 @@ should catch.
 | `no-text-content` | result has no text fallback | APP012 |
 | `no-structured-content` | result has only text | APP013 |
 | `invalid-visibility` | `visibility: ["llm"]` | APP014 |
+| `app-only` | `visibility: ["app"]` | hidden from the model, callable by the View |
+| `model-only` | `visibility: ["model"]` | View `tools/call` is rejected |
 | `empty-html` | `resources/read` returns empty HTML | APP003 |
 
 More fixtures land with `VIEW001`–`VIEW010`; each one will get its own
 `server.mjs` and, where needed, a `view.html`.
+
+## HTTP fixture
+
+`http-dice` serves the same dice app over stateless Streamable HTTP with CORS,
+so the web extension tests can connect from a browser:
+
+```bash
+node fixtures/http-dice/server.mjs --port 3979
+```
+
+`scripts/test-web.mjs` starts it automatically before `vscode-test-web`.
+
+For a static-header test, require a bearer token:
+
+```bash
+node fixtures/http-dice/server.mjs --port 3979 --token dev-secret
+```
+
+Then use **Remote (URL)** `http://127.0.0.1:3979/mcp`, **Static header / token**,
+and `Authorization: Bearer dev-secret`. Without the header the server returns
+`401` with `WWW-Authenticate: Bearer`.
 
 ## Run
 

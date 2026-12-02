@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{CSP_SOURCE}} data:; style-src {{CSP_SOURCE}} 'unsafe-inline'; script-src {{CSP_SOURCE}} 'unsafe-inline'; font-src {{CSP_SOURCE}}; frame-src 'self' about: data: blob:;">
+	<title>MCP App</title>
+	<link rel="stylesheet" href="{{STYLE_URI}}">
+</head>
+<body>
+	<div class="app-view-panel">
+		<div id="appStatus" class="app-view-status">Waiting for an MCP App…</div>
+		<div id="appView" class="app-view app-view-page"></div>
+	</div>
+	<script src="{{APP_URI}}"></script>
+</body>
+</html>

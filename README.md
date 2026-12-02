@@ -26,6 +26,7 @@ separate inspector process required.
 - Add custom headers per server, including `Authorization: Bearer …` tokens
 - Pick a server script with the native file dialog, or type a command such as `npx`
 - Browse every tool a server exposes, including its input schema
+- See MCP Apps badges and preflight findings, run tools independently, and render a View with an optional execution context
 - Execute tools with typed schema fields (text, number, boolean, enum, JSON), a raw-JSON mode, live progress, elapsed time, pretty-printed JSON results, and one-click copy
 - Diagnose failures with classified error cards — endpoint/command, DNS, TLS, CORS, auth, network, protocol, or tool — with **Retry**, **Open settings**, **Copy curl**, and **Use relay** where they apply
 - Launch from the activity-bar view or the Command Palette, and inspect in a full panel
@@ -37,16 +38,44 @@ The same core ships as `mcp-inspector`, a headless checker. It asks whether a
 server's MCP Apps metadata will render *before* a host tries, and it never
 opens a browser.
 
+Until the npm package is published, install it from GitHub:
+
 ```bash
-npx @dhananjay-jsr/mcp-inspector apps check 'stdio:"node ./server.mjs"'
-npx @dhananjay-jsr/mcp-inspector apps check https://example.com/mcp --json
-npx @dhananjay-jsr/mcp-inspector tools list 'stdio:"node ./server.mjs"'
-npx @dhananjay-jsr/mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
+curl -fsSL https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.ps1 | iex
+```
+
+The installer keeps a checkout in `~/.mcp-inspector/src`, builds the CLI, and
+writes `mcp-inspector` to `~/.local/bin` (macOS/Linux) or
+`%USERPROFILE%\.mcp-inspector\bin` (Windows). Re-run it to update. Override the
+location with `MCP_INSPECTOR_HOME` or `MCP_INSPECTOR_BIN_DIR`, or pin a tag with
+`MCP_INSPECTOR_REF=v1.0.0`.
+
+```bash
+mcp-inspector apps check 'stdio:"node ./server.mjs"'
+mcp-inspector apps check https://example.com/mcp --json
+mcp-inspector tools list 'stdio:"node ./server.mjs"'
+mcp-inspector apps render 'stdio:"node ./server.mjs"' --out ./render
+mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
 ```
 
 - `apps check` runs `APP001`–`APP015` and compares both handshakes: with and
   without `io.modelcontextprotocol/ui`. `--call-tools` also exercises
   `tools/call`, which turns on the result checks.
+- `apps render` mounts a View **without calling a tool** by default. Use
+  `--execution <id>`, `--latest`, or `--random` to render with a saved
+  execution, or `--run --args '<json>'` (with `--yes` in non-interactive
+  terminals) to execute explicitly. Rendering never repeats a saved execution.
+  It needs Chromium: `npx playwright install chromium`. The other commands do
+  not need a browser.
+- `tools call` saves every execution. `executions list` shows them. The history
+  lives in `~/.mcp-inspector/executions.json`; set `MCP_INSPECTOR_HISTORY` to
+  use another file.
 - Output is JSON when stdout is not a TTY. Force it with `--json`, ask for a
   human summary with `--pretty`, or stream every wire message with `--ndjson`.
 - Exit codes: `0` clean, `1` error findings, `2` could not connect, `3` usage.
@@ -83,7 +112,16 @@ for release notes.
 5. **Remote, desktop only:** if the server uses a private CA or mutual TLS,
    open the **TLS** section under **Headers** and use **Browse…** for the CA
    bundle, client certificate, and key. The paths are saved automatically.
-6. Connect, choose a tool, fill in the fields, and run it.
+6. After connecting, **Tools** run independently with **Run**. A tool that
+   declares a View gets an **MCP App ↗** link.
+7. **MCP Apps** has one card per `ui://` resource and lists every associated
+   tool. **Render here** / **Open beside** mount the View without running a
+   tool. **Run & render** on a tool runs it once and renders the View with that
+   result. **Initial context** can reuse a previous execution without running
+   the tool again.
+8. **Executions** keeps arguments, results, status, source and duration.
+   **Protocol** shows the actual server and View messages, grouped by lifecycle
+   or as a raw chronological stream.
 
 Remote endpoints are tried as Streamable HTTP first, then SSE. A URL ending in
 `/sse` is tried as SSE first. The status line names the transport that worked.

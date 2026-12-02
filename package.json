@@ -4,7 +4,7 @@
   "publisher": "DhananjaySenday",
   "icon": "resources/icon-black.png",
   "description": "Easily inspect and interact with MCP servers directly from Visual Studio Code—no need to download external inspectors. This extension provides seamless integration for monitoring and debugging MCP protocols within your development environment",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "license": "MIT",
   "packageManager": "yarn@1.22.22",
   "repository": {
@@ -108,7 +108,7 @@
     "lint": "eslint src",
     "lint:commits": "commitlint --from origin/main --to HEAD --verbose",
     "test": "vscode-test",
-    "test:web": "yarn run compile-web && yarn run compile-web-tests && vscode-test-web --browserType=chromium --extensionDevelopmentPath=. --extensionTestsPath=dist/web-test/suite/index.js",
+    "test:web": "yarn run compile-web && yarn run compile-web-tests && node scripts/test-web.mjs",
     "package": "vsce package",
     "release": "semantic-release",
     "fixtures:smoke": "node fixtures/smoke.mjs",
