@@ -26,5 +26,7 @@ suite("Webview HTML", () => {
 			fs.existsSync(path.join(extensionUri.fsPath, "dist/ui/app.js")),
 			"script file missing",
 		);
+
+		MCPInspectorPanel.currentPanel?.dispose();
 	});
 });
