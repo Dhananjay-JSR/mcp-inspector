@@ -7,6 +7,7 @@ import { normalizeTlsConfig, readTlsConfig, saveTlsConfig } from '../transport/t
 import { buildToolArguments, buildToolFields, parseRawArguments } from '@dhananjay-jsr/mcp-inspector-core';
 import type { ToolField } from '@dhananjay-jsr/mcp-inspector-core';
 import { uiTemplate } from './uiTemplate.generated';
+import { MCPAppViewPanel } from './AppView';
 
 const RELAY_BASE_URL = 'https://mcp-relay.dhananjaay.dev';
 const RELAY_REPO_URL = 'https://github.com/Dhananjay-JSR/mcp-inspector-relay';
@@ -63,10 +64,13 @@ export class MCPInspectorPanel {
                         await this.handleAppsCheck();
                         break;
                     case 'renderApps':
-                        await this.handleRenderApps(message.data?.tool);
+                        await this.handleRenderApps(
+                            message.data?.tool,
+                            message.data?.target === 'beside' ? 'beside' : 'inline',
+                        );
                         break;
                     case 'viewRequest':
-                        await this.handleViewRequest(message.data);
+                        await this.handleViewRequest(this._panel.webview, message.data);
                         break;
                     case 'executeTool':
                         await this.handleToolExecution(message.data);
@@ -158,6 +162,7 @@ export class MCPInspectorPanel {
 
 	public dispose() {
 		MCPInspectorPanel.currentPanel = undefined;
+		MCPAppViewPanel.current?.dispose();
 
 		this._panel.dispose();
 
@@ -375,6 +380,7 @@ export class MCPInspectorPanel {
     private async handleMCPDisconnect(){
         if (this._mcpClient) {
 			await this._mcpClient.disconnect();
+			MCPAppViewPanel.current?.dispose();
 			this._mcpClient = null;
 			this._tools.clear();
 			
@@ -417,7 +423,10 @@ export class MCPInspectorPanel {
 		}
 	}
 
-	private async handleRenderApps(toolName?: string) {
+	private async handleRenderApps(
+		toolName?: string,
+		target: 'inline' | 'beside' = 'inline',
+	) {
 		if (!this._mcpClient) {
 			return;
 		}
@@ -471,19 +480,31 @@ export class MCPInspectorPanel {
 			const meta = tool._meta as { ui?: { csp?: unknown } } | undefined;
 			const csp = meta?.ui?.csp ?? content?._meta?.ui?.csp;
 
-			this._panel.webview.postMessage({
-				command: 'appsRender',
-				data: {
-					tool: tool.name,
-					uri,
-					html,
-					csp,
-					args: {},
-					result,
-					success: call.success,
-					error: call.error,
-				},
-			});
+			const payload = {
+				tool: tool.name,
+				uri,
+				html,
+				csp,
+				args: {},
+				result,
+				success: call.success,
+				error: call.error,
+			};
+
+			if (target === 'beside') {
+				MCPAppViewPanel.show(
+					this._extensionUri,
+					`MCP App: ${tool.name}`,
+					payload,
+					(webview, data) => this.handleViewRequest(webview, data),
+				);
+				this._panel.webview.postMessage({
+					command: 'appsStatus',
+					data: { phase: `Opened ${tool.name} beside.` },
+				});
+			} else {
+				this._panel.webview.postMessage({ command: 'appsRender', data: payload });
+			}
 		} catch (error) {
 			this._panel.webview.postMessage({
 				command: 'appsStatus',
@@ -495,7 +516,10 @@ export class MCPInspectorPanel {
 		}
 	}
 
-	private async handleViewRequest(data: { id?: number; method?: string; params?: any }) {
+	private async handleViewRequest(
+		webview: vscode.Webview,
+		data: { id?: number; method?: string; params?: any },
+	) {
 		const id = data?.id;
 		if (id === undefined || !this._mcpClient) {
 			return;
@@ -503,14 +527,34 @@ export class MCPInspectorPanel {
 
 		try {
 			if (data.method === 'tools/call') {
+				const name = data.params?.name;
+				const tool = this._tools.get(name);
+				const meta = tool?._meta as { ui?: { visibility?: unknown } } | undefined;
+				const visibility = Array.isArray(meta?.ui?.visibility)
+					? meta.ui.visibility
+					: ['model', 'app'];
+				if (!tool || !visibility.includes('app')) {
+					await webview.postMessage({
+						command: 'viewResponse',
+						data: {
+							id,
+							error: {
+								code: -32603,
+								message: `${name ?? 'tool'} is not visible to apps`,
+							},
+						},
+					});
+					return;
+				}
+
 				const call = await this._mcpClient.executeTool(
-					data.params?.name,
+					name,
 					data.params?.arguments ?? {},
 				);
 				const result = call.success
 					? call.result
 					: { content: [{ type: 'text', text: call.error ?? 'Tool failed' }], isError: true };
-				this._panel.webview.postMessage({
+				await webview.postMessage({
 					command: 'viewResponse',
 					data: { id, result },
 				});
@@ -519,7 +563,7 @@ export class MCPInspectorPanel {
 
 			if (data.method === 'resources/read') {
 				const result = await this._mcpClient.readResource(data.params?.uri);
-				this._panel.webview.postMessage({
+				await webview.postMessage({
 					command: 'viewResponse',
 					data: { id, result },
 				});
@@ -527,19 +571,19 @@ export class MCPInspectorPanel {
 			}
 
 			if (data.method === 'ping') {
-				this._panel.webview.postMessage({
+				await webview.postMessage({
 					command: 'viewResponse',
 					data: { id, result: {} },
 				});
 				return;
 			}
 
-			this._panel.webview.postMessage({
+			await webview.postMessage({
 				command: 'viewResponse',
 				data: { id, error: { code: -32601, message: `Unsupported host call: ${data.method}` } },
 			});
 		} catch (error) {
-			this._panel.webview.postMessage({
+			await webview.postMessage({
 				command: 'viewResponse',
 				data: {
 					id,

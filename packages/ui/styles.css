@@ -691,3 +691,172 @@ pre {
 	overflow: hidden;
 	background: transparent;
 }
+
+/* Tools and MCP Apps are separate: a tool may link to one app. */
+.apps-title {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.apps-title h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.app-card {
+	margin: 12px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--vscode-panel-border, #8884);
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background, transparent);
+}
+
+.app-card-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.app-card-title-wrap {
+	min-width: 0;
+}
+
+.app-card-title {
+	font-size: 1rem;
+}
+
+.app-card-uri {
+	margin-top: 2px;
+	font: 11px ui-monospace, monospace;
+	opacity: 0.7;
+	word-break: break-all;
+}
+
+.app-card-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+.app-status {
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.app-status.ok {
+	color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.app-status.warn {
+	color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.app-status.fail {
+	color: var(--vscode-errorForeground, #f85149);
+}
+
+.app-card-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 0 4px;
+	font-size: 12px;
+}
+
+.app-card-tools-label {
+	opacity: 0.7;
+}
+
+.app-card-tools code {
+	padding: 1px 5px;
+	border-radius: 3px;
+	background: var(--vscode-textCodeBlock-background, #8882);
+}
+
+.vis-chips {
+	display: inline-flex;
+	gap: 3px;
+	margin-left: 4px;
+	vertical-align: middle;
+}
+
+.vis-chip {
+	padding: 0 6px;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 16px;
+	background: var(--vscode-button-secondaryBackground, #8883);
+	color: var(--vscode-button-secondaryForeground, inherit);
+}
+
+.vis-model {
+	background: var(--vscode-charts-blue, #3794ff33);
+}
+
+.vis-app {
+	background: var(--vscode-charts-purple, #b180d733);
+}
+
+.app-link {
+	margin-left: 8px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--vscode-textLink-foreground, #3794ff);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.app-link:hover {
+	text-decoration: underline;
+}
+
+.app-open-beside {
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.apps-section-heading {
+	margin: 16px 0 4px;
+	font-size: 0.85rem;
+	opacity: 0.8;
+}
+
+.apps-empty {
+	margin: 8px 0;
+	opacity: 0.75;
+}
+
+.app-view-page {
+	flex: 1;
+	min-height: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+.app-view-panel {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+}
+
+.app-view-status {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--vscode-panel-border, #8884);
+	font-size: 12px;
+	opacity: 0.85;
+}
+
+.app-view-status.fail {
+	color: var(--vscode-errorForeground, #f85149);
+	opacity: 1;
+}
+
+.app-view-page {
+	margin: 0;
+}

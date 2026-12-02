@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { MCPClient } from "../../../transport/MCPTransport";
+import { MCPAppViewPanel } from "../../../views/AppView";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -52,4 +53,32 @@ export async function run(): Promise<void> {
   } finally {
     await client.disconnect();
   }
+
+  // The dedicated app panel must also exist in the web extension host.
+  const extensionInfo = vscode.extensions.getExtension(
+    "DhananjaySenday.mcp--inspector",
+  );
+  assert(extensionInfo, "MCP Inspector extension was not found");
+
+  const appPanel = MCPAppViewPanel.show(
+    extensionInfo.extensionUri,
+    "MCP App: fixture",
+    {
+      tool: "roll_dice",
+      uri: "ui://dice/view.html",
+      html: "<!doctype html><html><body>fixture</body></html>",
+      csp: {},
+      args: {},
+      result: { content: [] },
+    },
+    async () => {},
+  );
+
+  const appHtml = (appPanel as unknown as {
+    _panel: vscode.WebviewPanel;
+  })._panel.webview.html;
+  assert(!appHtml.includes("{{"), "app view template tokens were not replaced");
+  assert(appHtml.includes("dist/ui/app-view.js"), "app view script URI missing");
+  assert(appHtml.includes("dist/ui/styles.css"), "app view stylesheet URI missing");
+  appPanel.dispose();
 }

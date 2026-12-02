@@ -139,14 +139,17 @@
 
 		<div id="appsPanel" class="apps-panel" hidden>
 			<div class="apps-header">
-				<h2>MCP Apps</h2>
+				<div class="apps-title">
+					<h2>MCP Apps</h2>
+					<span id="appsCount" class="tool-count"></span>
+				</div>
 				<div class="apps-actions">
 					<button type="button" class="secondary" id="appsCheckButton" onclick="checkApps()">Re-check</button>
-					<button type="button" class="secondary" id="appsRenderButton" onclick="renderApps()" hidden>Render</button>
 				</div>
 			</div>
 			<div id="appsSummary" class="apps-summary"></div>
-			<div id="appsFindings" class="apps-findings"></div>
+			<div id="appsList" class="apps-list"></div>
+			<div id="appsSectionFindings" class="apps-findings"></div>
 			<div id="appView" class="app-view" hidden></div>
 		</div>
 	</div>

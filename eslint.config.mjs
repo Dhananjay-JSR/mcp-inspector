@@ -2,7 +2,10 @@ import typescriptEslint from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 
 export default [{
-    ignores: ["src/views/uiTemplate.generated.ts"],
+    ignores: [
+        "src/views/uiTemplate.generated.ts",
+        "src/views/appViewTemplate.generated.ts",
+    ],
 }, {
     files: ["**/*.ts"],
 }, {

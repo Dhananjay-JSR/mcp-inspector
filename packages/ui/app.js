@@ -371,10 +371,49 @@ function transportName(transport) {
 }
 
 let connectedTools = [];
+let lastAppsResult = null;
 
-function uiUri(tool) {
+function toolUi(tool) {
 	const meta = tool && tool._meta;
-	return (meta && meta.ui && meta.ui.resourceUri) || (meta && meta['ui/resourceUri']);
+	const ui = (meta && meta.ui) || {};
+	const uri = ui.resourceUri || (meta && meta['ui/resourceUri']);
+	const explicitVisibility = Array.isArray(ui.visibility) && ui.visibility.length > 0;
+	return {
+		uri,
+		explicitVisibility,
+		visibility: explicitVisibility ? ui.visibility : ['model', 'app'],
+		csp: ui.csp,
+	};
+}
+
+function appGroups(tools) {
+	const groups = new Map();
+	for (const tool of tools) {
+		const ui = toolUi(tool);
+		if (!ui.uri) {
+			continue;
+		}
+		if (!groups.has(ui.uri)) {
+			groups.set(ui.uri, { uri: ui.uri, title: tool.name, tools: [] });
+		}
+		groups.get(ui.uri).tools.push({ tool, ui });
+	}
+	return Array.from(groups.values());
+}
+
+function visibilityChips(ui) {
+	const wrap = document.createElement('span');
+	wrap.className = 'vis-chips';
+	if (!ui.explicitVisibility) {
+		wrap.title = 'Default visibility: model + app';
+	}
+	for (const value of ui.visibility) {
+		const chip = document.createElement('span');
+		chip.className = 'vis-chip vis-' + value;
+		chip.textContent = value;
+		wrap.append(chip);
+	}
+	return wrap;
 }
 
 function setAppsSummary(text, kind) {
@@ -419,35 +458,177 @@ function findingCard(finding) {
 	return card;
 }
 
-function renderAppsFindings(result) {
-	const panel = document.getElementById('appsPanel');
-	const list = document.getElementById('appsFindings');
-	const renderButton = document.getElementById('appsRenderButton');
+function appForFinding(finding, groups) {
+	if (finding.resourceUri) {
+		return groups.find(group => group.uri === finding.resourceUri) || null;
+	}
+	if (finding.tool) {
+		return groups.find(group =>
+			group.tools.some(entry => entry.tool.name === finding.tool)
+		) || null;
+	}
+	return null;
+}
 
-	if (!result) {
+function scrollToApp(uri) {
+	const card = Array.from(document.querySelectorAll('.app-card'))
+		.find(element => element.dataset.appUri === uri);
+	if (card) {
+		card.scrollIntoView({ block: 'nearest' });
+	}
+}
+
+function renderAppsPanel() {
+	const panel = document.getElementById('appsPanel');
+	if (connectedTools.length === 0) {
 		panel.hidden = true;
-		list.replaceChildren();
-		setAppsSummary('');
 		return;
 	}
 
 	panel.hidden = false;
-	list.replaceChildren();
 
-	if (result.connectError) {
-		setAppsSummary((result.verdict && result.verdict.summary) || 'Could not check MCP Apps.', 'fail');
+	const groups = appGroups(connectedTools);
+	const count = document.getElementById('appsCount');
+	count.textContent = groups.length + (groups.length === 1 ? ' app' : ' apps');
+
+	if (!lastAppsResult) {
+		setAppsSummary('Checking MCP Apps…');
+	} else if (lastAppsResult.connectError) {
+		setAppsSummary(
+			(lastAppsResult.verdict && lastAppsResult.verdict.summary) || 'Could not check MCP Apps.',
+			'fail'
+		);
 	} else {
 		setAppsSummary(
-			(result.verdict && result.verdict.summary) || '',
-			result.verdict && result.verdict.ok ? 'ok' : 'fail'
+			(lastAppsResult.verdict && lastAppsResult.verdict.summary) || '',
+			lastAppsResult.verdict && lastAppsResult.verdict.ok ? 'ok' : 'fail'
 		);
 	}
 
-	renderButton.hidden = !connectedTools.some(tool => uiUri(tool));
+	const list = document.getElementById('appsList');
+	const section = document.getElementById('appsSectionFindings');
+	list.replaceChildren();
+	section.replaceChildren();
 
-	for (const finding of result.findings || []) {
-		list.appendChild(findingCard(finding));
+	if (groups.length === 0) {
+		const empty = document.createElement('p');
+		empty.className = 'apps-empty';
+		empty.textContent = 'No tool declares a UI resource.';
+		list.append(empty);
 	}
+
+	const findings = (lastAppsResult && lastAppsResult.findings) || [];
+	const grouped = new Map(groups.map(group => [group.uri, []]));
+	const sectionFindings = [];
+
+	for (const finding of findings) {
+		const app = appForFinding(finding, groups);
+		if (app) {
+			grouped.get(app.uri).push(finding);
+		} else {
+			sectionFindings.push(finding);
+		}
+	}
+
+	for (const group of groups) {
+		const appFindings = grouped.get(group.uri) || [];
+		const errors = appFindings.filter(finding => finding.severity === 'error').length;
+		const warnings = appFindings.filter(finding => finding.severity === 'warning').length;
+
+		const card = document.createElement('div');
+		card.className = 'app-card';
+		card.dataset.appUri = group.uri;
+
+		const header = document.createElement('div');
+		header.className = 'app-card-header';
+
+		const titleWrap = document.createElement('div');
+		titleWrap.className = 'app-card-title-wrap';
+		const title = document.createElement('strong');
+		title.className = 'app-card-title';
+		title.textContent = group.title;
+		const badge = document.createElement('span');
+		badge.className = 'apps-badge';
+		badge.textContent = 'MCP App';
+		const uri = document.createElement('div');
+		uri.className = 'app-card-uri';
+		uri.textContent = group.uri;
+		titleWrap.append(title, badge, uri);
+
+		const actions = document.createElement('div');
+		actions.className = 'app-card-actions';
+		const status = document.createElement('span');
+		status.className = 'app-status ' + (errors ? 'fail' : warnings ? 'warn' : 'ok');
+		status.textContent = !lastAppsResult
+			? 'checking…'
+			: errors
+				? errors + (errors === 1 ? ' error' : ' errors')
+				: warnings
+					? warnings + (warnings === 1 ? ' warning' : ' warnings')
+					: 'OK';
+		const openBeside = document.createElement('button');
+		openBeside.type = 'button';
+		openBeside.className = 'app-open-beside';
+		openBeside.textContent = 'Open beside';
+		openBeside.addEventListener('click', () => openAppBeside(group.tools[0].tool.name));
+		const render = document.createElement('button');
+		render.type = 'button';
+		render.className = 'secondary';
+		render.textContent = 'Render here';
+		render.addEventListener('click', () => renderApps(group.tools[0].tool.name, group.uri));
+		actions.append(status, openBeside, render);
+		header.append(titleWrap, actions);
+
+		const toolsLine = document.createElement('div');
+		toolsLine.className = 'app-card-tools';
+		const toolsLabel = document.createElement('span');
+		toolsLabel.className = 'app-card-tools-label';
+		toolsLabel.textContent = 'Tools';
+		toolsLine.append(toolsLabel);
+		for (const entry of group.tools) {
+			const name = document.createElement('code');
+			name.textContent = entry.tool.name;
+			toolsLine.append(name, visibilityChips(entry.ui));
+		}
+
+		const view = document.createElement('div');
+		view.className = 'app-view';
+		view.hidden = true;
+
+		card.append(header, toolsLine);
+		for (const finding of appFindings) {
+			card.append(findingCard(finding));
+		}
+		card.append(view);
+		list.append(card);
+	}
+
+	if (sectionFindings.length > 0) {
+		const heading = document.createElement('h3');
+		heading.className = 'apps-section-heading';
+		heading.textContent = 'Other findings';
+		section.append(heading);
+		for (const finding of sectionFindings) {
+			section.append(findingCard(finding));
+		}
+	}
+}
+
+function renderAppsFindings(result) {
+	lastAppsResult = result;
+
+	if (!result) {
+		lastAppsResult = null;
+		document.getElementById('appsPanel').hidden = true;
+		document.getElementById('appsList').replaceChildren();
+		document.getElementById('appsSectionFindings').replaceChildren();
+		document.getElementById('appView').hidden = true;
+		setAppsSummary('');
+		disposeView();
+		return;
+	}
+
+	renderAppsPanel();
 }
 
 function checkApps() {
@@ -455,14 +636,31 @@ function checkApps() {
 	send('checkApps');
 }
 
-function renderApps(tool) {
-	const target = tool || (connectedTools.find(candidate => uiUri(candidate)) || {}).name;
+function openAppBeside(tool) {
+	if (!tool) {
+		return;
+	}
+	setAppsSummary('Opening ' + tool + ' beside…');
+	send('renderApps', { tool: targetTool(tool), target: 'beside' });
+}
+
+function targetTool(tool) {
+	const group = appGroups(connectedTools).find(candidate =>
+		candidate.tools.some(entry => entry.tool.name === tool)
+	);
+	return group ? group.tools[0].tool.name : tool;
+}
+
+function renderApps(tool, uri) {
+	const groups = appGroups(connectedTools);
+	const group = (uri && groups.find(candidate => candidate.uri === uri)) ||
+		(tool && groups.find(candidate => candidate.tools.some(entry => entry.tool.name === tool)));
+	const target = group ? group.tools[0].tool.name : tool;
 	if (!target) {
 		setAppsSummary('No tool declares a UI resource.', 'fail');
 		return;
 	}
 	setAppsSummary('Rendering ' + target + '…');
-	document.getElementById('appsRenderButton').hidden = false;
 	send('renderApps', { tool: target });
 }
 
@@ -485,19 +683,23 @@ function displayTools(tools) {
 		description.textContent = tool.description || '';
 		item.append(name);
 
-		const ui = tool._meta && tool._meta.ui;
-		const uri = (ui && ui.resourceUri) || (tool._meta && tool._meta['ui/resourceUri']);
-		if (uri) {
+		const info = toolUi(tool);
+		if (info.uri) {
 			const badge = document.createElement('span');
 			badge.className = 'apps-badge';
 			badge.textContent = 'MCP App';
 			name.append(badge);
-			if (Array.isArray(ui && ui.visibility) && ui.visibility.length > 0) {
-				const chip = document.createElement('span');
-				chip.className = 'apps-chip';
-				chip.textContent = ui.visibility.join(' + ');
-				item.append(chip);
-			}
+		}
+
+		item.append(visibilityChips(info));
+
+		if (info.uri) {
+			const link = document.createElement('button');
+			link.type = 'button';
+			link.className = 'app-link';
+			link.textContent = 'Linked app';
+			link.addEventListener('click', () => scrollToApp(info.uri));
+			item.append(link);
 		}
 
 		item.append(description);
@@ -508,15 +710,6 @@ function displayTools(tools) {
 		run.addEventListener('click', () => showToolModal(tool.name, fields));
 
 		row.append(item, run);
-
-		if (uri) {
-			const renderButton = document.createElement('button');
-			renderButton.className = 'tool-button secondary';
-			renderButton.textContent = 'Render';
-			renderButton.addEventListener('click', () => renderApps(tool.name));
-			row.append(renderButton);
-		}
-
 		toolsList.appendChild(row);
 	});
 }
@@ -538,6 +731,7 @@ onAny(message => {
 			} else if (message.data.success) {
 				const tools = message.data.tools || [];
 				connectedTools = tools;
+				lastAppsResult = null;
 				document.getElementById('appsPanel').hidden = false;
 				updateConnectionUI(
 					true,
@@ -546,6 +740,7 @@ onAny(message => {
 				);
 				hideErrorCard();
 				displayTools(tools);
+				renderAppsPanel();
 			} else {
 				updateConnectionUI(false);
 				const error = message.data.error || 'Unknown error';
@@ -581,24 +776,38 @@ onAny(message => {
 			renderAppsFindings(message.data);
 			break;
 		case 'appsRender': {
-			const container = document.getElementById('appView');
 			if (!message.data) {
-				container.hidden = true;
+				document.querySelectorAll('.app-view').forEach(element => {
+					element.hidden = true;
+				});
+				document.getElementById('appView').hidden = true;
 				disposeView();
 				break;
 			}
+
+			const data = message.data;
+			const group = appGroups(connectedTools).find(candidate => candidate.uri === data.uri);
+			const card = group
+				? Array.from(document.querySelectorAll('.app-card'))
+					.find(element => element.dataset.appUri === group.uri)
+				: null;
+			const container = (card && card.querySelector('.app-view')) || document.getElementById('appView');
+			if (!container) {
+				break;
+			}
+
 			container.hidden = false;
-			setAppsSummary(`Rendered ${message.data.tool}`, 'ok');
+			setAppsSummary(`Rendered ${data.tool}`, 'ok');
 			mountView(container, {
-				html: message.data.html,
-				csp: message.data.csp,
-				args: message.data.args,
-				result: message.data.result,
-				onIssue: (kind, data) => {
+				html: data.html,
+				csp: data.csp,
+				args: data.args,
+				result: data.result,
+				onIssue: (kind, issue) => {
 					if (kind === 'error') {
-						setAppsSummary(`View error: ${(data && data.message) || 'unknown'}`, 'fail');
+						setAppsSummary(`View error: ${(issue && issue.message) || 'unknown'}`, 'fail');
 					} else if (kind === 'csp') {
-						setAppsSummary(`View CSP violation: ${(data && data.violatedDirective) || 'blocked resource'}`, 'fail');
+						setAppsSummary(`View CSP violation: ${(issue && issue.violatedDirective) || 'blocked resource'}`, 'fail');
 					}
 				},
 			});

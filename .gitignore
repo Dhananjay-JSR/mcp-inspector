@@ -9,3 +9,4 @@ node_modules
 fixtures/**/flow.log
 src/views/uiTemplate.generated.ts
 dist/ui/
+src/views/appViewTemplate.generated.ts
