@@ -407,7 +407,7 @@ export class MCPInspectorPanel {
 
 		this._panel.webview.postMessage({
 			command: 'appsStatus',
-			data: { phase: 'Refreshing tools and MCP Apps…' },
+			data: { phase: 'Refreshing…' },
 		});
 
 		try {
@@ -435,7 +435,7 @@ export class MCPInspectorPanel {
 
 		this._panel.webview.postMessage({
 			command: 'appsStatus',
-			data: { phase: 'Checking MCP Apps…' },
+			data: { phase: 'Checking apps…' },
 		});
 
 		try {

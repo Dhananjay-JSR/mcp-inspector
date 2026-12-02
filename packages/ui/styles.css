@@ -908,3 +908,267 @@ pre {
 	align-items: center;
 	gap: 10px;
 }
+
+/* Decluttered inspection surface. */
+.page-header {
+	margin-bottom: 24px;
+}
+
+.page-header h1 {
+	font-size: 20px;
+	font-weight: 600;
+}
+
+.page-subtitle {
+	margin: 4px 0 0;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.tools-container {
+	margin-top: 24px;
+}
+
+.tools-header {
+	align-items: center;
+	margin-bottom: 4px;
+}
+
+.tools-header h2,
+.apps-header h2,
+.apps-section-heading {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.tools-header-actions {
+	gap: 8px;
+}
+
+.tool-container {
+	align-items: center;
+	margin: 0;
+	padding: 9px 0;
+	border-bottom: 1px solid var(--vscode-panel-border, #8883);
+}
+
+.tool-container:last-child {
+	border-bottom: 0;
+}
+
+.tool-item {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+.tool-item strong {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.tool-item p {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+.tool-button {
+	min-width: 52px;
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+	border: 1px solid var(--vscode-button-border, transparent);
+}
+
+.tool-button:hover {
+	background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.apps-panel {
+	margin-top: 24px;
+	padding-top: 0;
+	border-top: 0;
+}
+
+.apps-summary {
+	margin: 6px 0 8px;
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.apps-summary:empty {
+	display: none;
+}
+
+.apps-summary.ok {
+	color: inherit;
+}
+
+.apps-summary.fail {
+	color: var(--vscode-errorForeground, #f85149);
+}
+
+.apps-badge.app-badge-link {
+	margin-left: 6px;
+	font-family: var(--vscode-font-family);
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--vscode-textLink-foreground, #3794ff);
+	font-size: 11px;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.apps-badge.app-badge-link:hover {
+	text-decoration: underline;
+}
+
+.vis-chip {
+	padding: 0 4px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	font-size: 10px;
+	font-weight: 500;
+	line-height: 15px;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+}
+
+.vis-model,
+.vis-app {
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+}
+
+.vis-invalid {
+	color: var(--vscode-errorForeground, #f85149);
+}
+
+.app-card {
+	margin: 8px 0;
+	padding: 10px 12px;
+	border: 1px solid var(--vscode-panel-border, #8883);
+	border-radius: 4px;
+	background: transparent;
+}
+
+.app-card-header {
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.app-card-title {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.app-card-meta {
+	margin-top: 2px;
+	font: 11px ui-monospace, monospace;
+	color: var(--vscode-descriptionForeground);
+	word-break: break-all;
+}
+
+.app-card-actions {
+	gap: 6px;
+}
+
+.app-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.app-status::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.app-status.ok {
+	color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.app-status.warn {
+	color: var(--vscode-editorWarning-foreground, #d29922);
+}
+
+.app-status.fail {
+	color: var(--vscode-errorForeground, #f85149);
+}
+
+.finding {
+	margin: 6px 0;
+	padding: 4px 0 4px 9px;
+	border-left: 2px solid var(--vscode-panel-border, #8886);
+	background: transparent;
+}
+
+.finding-header {
+	align-items: baseline;
+}
+
+.finding-title {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.finding-id {
+	margin-left: auto;
+	font-size: 10px;
+}
+
+.finding-detail {
+	margin: 2px 0 0;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.finding-fix {
+	margin: 2px 0 0;
+	font-size: 11px;
+}
+
+.apps-empty {
+	margin: 6px 0;
+	font-size: 12px;
+}
+
+.app-view {
+	margin-top: 10px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 2px;
+}
+
+/* Collapse setup once connected; Change reveals it again. */
+body.connected #connectionSetup {
+	display: none;
+}
+
+#changeConnectionButton {
+	display: none;
+}
+
+body.connected #changeConnectionButton {
+	display: inline-block;
+	min-width: 0;
+}

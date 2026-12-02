@@ -11,8 +11,9 @@
 	<div class="container">
 		<header class="page-header">
 			<h1>MCP Inspector</h1>
-			<p class="page-subtitle">Connect to an MCP server, inspect its tools, and call them with your own arguments.</p>
+			<p class="page-subtitle">Inspect a server’s tools and MCP Apps.</p>
 		</header>
+		<div id="connectionSetup">
 		<div class="form-group">
 			<label for="transportType">Server type</label>
 			<select id="transportType" onchange="handleTransportChange()">
@@ -90,10 +91,12 @@
 			</div>
 		</div>
 
+		</div>
 		<div class="button-row">
 			<button id="connectButton" onclick="connect()">
 				<span id="connectButtonText">Connect</span>
 			</button>
+			<button id="changeConnectionButton" type="button" class="secondary" onclick="changeConnection()">Change</button>
 		</div>
 
 		<div id="statusPanel" class="status">
@@ -131,17 +134,12 @@
 
 		<div id="toolsContainer" class="tools-container">
 			<div class="tools-header">
-				<h2>Available tools</h2>
+				<h2>Tools</h2>
 				<div class="tools-header-actions">
 					<span id="toolCount" class="tool-count"></span>
 					<button type="button" class="secondary" id="refreshButton" onclick="refreshAll()">Refresh</button>
 				</div>
 			</div>
-			<p class="section-hint">
-				Who can call a tool:
-				<span class="vis-chip vis-model">model</span> the agent ·
-				<span class="vis-chip vis-app">app</span> the View
-			</p>
 			<div id="toolsList"></div>
 		</div>
 
@@ -152,10 +150,6 @@
 					<span id="appsCount" class="tool-count"></span>
 				</div>
 			</div>
-			<p class="section-hint">
-				A View can only call linked tools whose visibility includes
-				<span class="vis-chip vis-app">app</span>.
-			</p>
 			<div id="appsSummary" class="apps-summary"></div>
 			<div id="appsList" class="apps-list"></div>
 			<div id="appsSectionFindings" class="apps-findings"></div>

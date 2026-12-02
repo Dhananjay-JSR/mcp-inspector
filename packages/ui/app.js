@@ -342,10 +342,11 @@ function disconnect() {
 	send('disconnect');
 }
 
-function updateConnectionUI(connected, transportName, toolCount) {
+function updateConnectionUI(connected, transportName) {
 	const toolsContainer = document.getElementById('toolsContainer');
 
 	isConnected = connected;
+	document.body.classList.toggle('connected', connected);
 	document.getElementById('connectButtonText').textContent = connected ? 'Disconnect' : 'Connect';
 	document.getElementById('connectButton').classList.toggle('secondary', connected);
 	document.getElementById('connectButton').disabled = false;
@@ -355,14 +356,19 @@ function updateConnectionUI(connected, transportName, toolCount) {
 		if (transportName) {
 			parts.push(transportName);
 		}
-		if (toolCount !== undefined) {
-			parts.push(toolCount + (toolCount === 1 ? ' tool' : ' tools'));
-		}
 		setStatus('success', parts.join(' · '));
 		toolsContainer.classList.add('visible');
 	} else {
 		setStatus('', 'Not connected');
 		toolsContainer.classList.remove('visible');
+	}
+}
+
+function changeConnection() {
+	document.body.classList.remove('connected');
+	const setup = document.getElementById('connectionSetup');
+	if (setup) {
+		setup.scrollIntoView({ block: 'nearest' });
 	}
 }
 
@@ -403,24 +409,45 @@ function appGroups(tools) {
 }
 
 function visibilityChips(ui) {
+	const values = Array.from(new Set(ui.visibility));
+	const hasModel = values.includes('model');
+	const hasApp = values.includes('app');
+	const invalid = values.filter(value => value !== 'model' && value !== 'app');
+
+	if (invalid.length === 0 && hasModel && hasApp) {
+		return document.createDocumentFragment();
+	}
+
 	const wrap = document.createElement('span');
 	wrap.className = 'vis-chips';
-	if (!ui.explicitVisibility) {
-		wrap.title = 'Default visibility: model + app';
+
+	let label;
+	let kind;
+	let title;
+	if (invalid.length > 0) {
+		label = 'invalid: ' + invalid.join(', ');
+		kind = 'vis-invalid';
+		title = 'Invalid visibility; expected model or app.';
+	} else if (hasApp && !hasModel) {
+		label = 'app only';
+		kind = 'vis-app';
+		title = 'Hidden from the model; callable by the View.';
+	} else if (hasModel && !hasApp) {
+		label = 'model only';
+		kind = 'vis-model';
+		title = 'Visible to the model; the View cannot call it.';
+	} else {
+		label = values.join(' + ');
+		kind = 'vis-other';
+		title = 'Custom visibility.';
 	}
-	for (const value of ui.visibility) {
-		const chip = document.createElement('span');
-		const valid = value === 'model' || value === 'app';
-		chip.className = 'vis-chip ' + (valid ? 'vis-' + value : 'vis-invalid');
-		chip.textContent = value;
-		chip.title = valid
-			? value === 'model'
-				? 'Visible to the model (agent) and callable by it.'
-				: 'Callable by this MCP App via tools/call.'
-			: `Invalid visibility value "${value}"; expected model or app.`;
-		chip.setAttribute('aria-label', chip.title);
-		wrap.append(chip);
-	}
+
+	const chip = document.createElement('span');
+	chip.className = 'vis-chip ' + kind;
+	chip.textContent = label;
+	chip.title = title;
+	chip.setAttribute('aria-label', title);
+	wrap.append(chip);
 	return wrap;
 }
 
@@ -430,18 +457,18 @@ function setAppsSummary(text, kind) {
 	summary.className = 'apps-summary' + (kind ? ' ' + kind : '');
 }
 
-function findingCard(finding) {
+function findingCard(finding, showMeta = true) {
 	const card = document.createElement('div');
 	card.className = 'finding finding-' + (finding.severity || 'info');
 	const header = document.createElement('div');
 	header.className = 'finding-header';
-	const id = document.createElement('span');
-	id.className = 'finding-id';
-	id.textContent = finding.id;
 	const title = document.createElement('span');
 	title.className = 'finding-title';
 	title.textContent = finding.title;
-	header.append(id, title);
+	const id = document.createElement('span');
+	id.className = 'finding-id';
+	id.textContent = finding.id;
+	header.append(title, id);
 
 	const detail = document.createElement('p');
 	detail.className = 'finding-detail';
@@ -453,7 +480,7 @@ function findingCard(finding) {
 
 	card.append(header, detail, fix);
 
-	if (finding.tool || finding.resourceUri) {
+	if (showMeta && (finding.tool || finding.resourceUri)) {
 		const meta = document.createElement('p');
 		meta.className = 'finding-meta';
 		meta.textContent = [
@@ -488,28 +515,33 @@ function scrollToApp(uri) {
 
 function renderAppsPanel() {
 	const panel = document.getElementById('appsPanel');
-	if (connectedTools.length === 0) {
+	const groups = appGroups(connectedTools);
+	const findings = (lastAppsResult && lastAppsResult.findings) || [];
+	const hasSectionFinding = findings.some(finding => !appForFinding(finding, groups));
+
+	if (groups.length === 0 && !hasSectionFinding) {
 		panel.hidden = true;
 		return;
 	}
 
 	panel.hidden = false;
 
-	const groups = appGroups(connectedTools);
 	const count = document.getElementById('appsCount');
 	count.textContent = groups.length + (groups.length === 1 ? ' app' : ' apps');
 
 	if (!lastAppsResult) {
-		setAppsSummary('Checking MCP Apps…');
+		setAppsSummary('Checking apps…');
 	} else if (lastAppsResult.connectError) {
 		setAppsSummary(
 			(lastAppsResult.verdict && lastAppsResult.verdict.summary) || 'Could not check MCP Apps.',
 			'fail'
 		);
+	} else if (lastAppsResult.verdict && lastAppsResult.verdict.ok) {
+		setAppsSummary('');
 	} else {
 		setAppsSummary(
 			(lastAppsResult.verdict && lastAppsResult.verdict.summary) || '',
-			lastAppsResult.verdict && lastAppsResult.verdict.ok ? 'ok' : 'fail'
+			'fail'
 		);
 	}
 
@@ -525,7 +557,6 @@ function renderAppsPanel() {
 		list.append(empty);
 	}
 
-	const findings = (lastAppsResult && lastAppsResult.findings) || [];
 	const grouped = new Map(groups.map(group => [group.uri, []]));
 	const sectionFindings = [];
 
@@ -556,13 +587,13 @@ function renderAppsPanel() {
 		const title = document.createElement('strong');
 		title.className = 'app-card-title';
 		title.textContent = group.title;
-		const badge = document.createElement('span');
-		badge.className = 'apps-badge';
-		badge.textContent = 'MCP App';
-		const uri = document.createElement('div');
-		uri.className = 'app-card-uri';
-		uri.textContent = group.uri;
-		titleWrap.append(title, badge, uri);
+
+		const meta = document.createElement('div');
+		meta.className = 'app-card-meta';
+		meta.textContent = group.tools.length > 1
+			? group.uri + ' · ' + group.tools.length + ' tools'
+			: group.uri;
+		titleWrap.append(title, meta);
 
 		const actions = document.createElement('div');
 		actions.className = 'app-card-actions';
@@ -575,7 +606,7 @@ function renderAppsPanel() {
 				: warnings
 					? warnings + (warnings === 1 ? ' warning' : ' warnings')
 					: notCallable.length
-						? notCallable.length + ' not app-callable'
+						? 'not app-callable'
 						: 'OK';
 		const openBeside = document.createElement('button');
 		openBeside.type = 'button';
@@ -590,42 +621,13 @@ function renderAppsPanel() {
 		actions.append(status, openBeside, render);
 		header.append(titleWrap, actions);
 
-		const toolsLine = document.createElement('div');
-		toolsLine.className = 'app-card-tools';
-		const toolsLabel = document.createElement('span');
-		toolsLabel.className = 'app-card-tools-label';
-		toolsLabel.textContent = 'Tools';
-		toolsLine.append(toolsLabel);
-		for (const entry of group.tools) {
-			const name = document.createElement('code');
-			name.textContent = entry.tool.name;
-			toolsLine.append(name, visibilityChips(entry.ui));
-			if (!entry.ui.visibility.includes('app')) {
-				const note = document.createElement('span');
-				note.className = 'not-callable';
-				note.textContent = 'not callable by app';
-				note.title = 'The View cannot call this tool; visibility must include "app".';
-				toolsLine.append(note);
-			}
-		}
-
-		const access = document.createElement('div');
-		access.className = 'app-card-access' + (notCallable.length ? ' warn' : '');
-		const callable = group.tools.filter(entry => entry.ui.visibility.includes('app'));
-		access.textContent = notCallable.length === 0
-			? 'App can call: ' + group.tools.map(entry => entry.tool.name).join(', ')
-			: 'App can call: ' +
-				(callable.map(entry => entry.tool.name).join(', ') || 'none') +
-				' · not callable: ' +
-				notCallable.map(entry => entry.tool.name).join(', ');
-
 		const view = document.createElement('div');
 		view.className = 'app-view';
 		view.hidden = true;
 
-		card.append(header, toolsLine, access);
+		card.append(header);
 		for (const finding of appFindings) {
-			card.append(findingCard(finding));
+			card.append(findingCard(finding, false));
 		}
 		card.append(view);
 		list.append(card);
@@ -663,7 +665,7 @@ function refreshAll() {
 	if (!isConnected) {
 		return;
 	}
-	setAppsSummary('Refreshing tools and MCP Apps…');
+	setAppsSummary('Refreshing…');
 	send('refresh');
 }
 
@@ -716,32 +718,16 @@ function displayTools(tools) {
 
 		const info = toolUi(tool);
 		if (info.uri) {
-			const badge = document.createElement('span');
-			badge.className = 'apps-badge';
-			badge.textContent = 'MCP App';
+			const badge = document.createElement('button');
+			badge.type = 'button';
+			badge.className = 'apps-badge app-badge-link';
+			badge.textContent = 'MCP App ↗';
+			badge.title = 'Show this tool’s app below';
+			badge.addEventListener('click', () => scrollToApp(info.uri));
 			name.append(badge);
 		}
 
-		item.append(visibilityChips(info));
-
-		if (!info.visibility.includes('model')) {
-			const note = document.createElement('span');
-			note.className = 'tool-note';
-			note.textContent = 'hidden from model';
-			note.title = 'Only the View can call this tool.';
-			item.append(note);
-		}
-
-		if (info.uri) {
-			const link = document.createElement('button');
-			link.type = 'button';
-			link.className = 'app-link';
-			link.textContent = 'Linked app';
-			link.addEventListener('click', () => scrollToApp(info.uri));
-			item.append(link);
-		}
-
-		item.append(description);
+		item.append(visibilityChips(info), description);
 
 		const run = document.createElement('button');
 		run.className = 'tool-button';
@@ -1288,6 +1274,7 @@ Object.assign(window, {
 	hideErrorCard,
 	hideToolError,
 	openErrorSettings,
+	changeConnection,
 	openRelayRepo,
 	pickCommand,
 	refreshAll,
