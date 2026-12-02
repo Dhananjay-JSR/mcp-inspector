@@ -9,6 +9,9 @@ const portArg = process.argv.indexOf("--port");
 const port = Number(
   portArg >= 0 ? process.argv[portArg + 1] : process.env.PORT || 3979,
 );
+const tokenArg = process.argv.indexOf("--token");
+const token =
+  tokenArg >= 0 ? process.argv[tokenArg + 1] : process.env.FIXTURE_TOKEN;
 
 const TOOL = {
   name: "roll_dice",
@@ -77,6 +80,15 @@ const server = createServer((request, response) => {
 
   if (request.method === "OPTIONS") {
     response.writeHead(204).end();
+    return;
+  }
+
+  if (token && request.headers.authorization !== `Bearer ${token}`) {
+    response.writeHead(401, {
+      "Content-Type": "application/json",
+      "WWW-Authenticate": "Bearer",
+    });
+    response.end(JSON.stringify({ error: "invalid_token" }));
     return;
   }
 

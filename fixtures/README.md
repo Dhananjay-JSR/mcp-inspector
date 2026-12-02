@@ -38,6 +38,16 @@ node fixtures/http-dice/server.mjs --port 3979
 
 `scripts/test-web.mjs` starts it automatically before `vscode-test-web`.
 
+For a static-header test, require a bearer token:
+
+```bash
+node fixtures/http-dice/server.mjs --port 3979 --token dev-secret
+```
+
+Then use **Remote (URL)** `http://127.0.0.1:3979/mcp`, **Static header / token**,
+and `Authorization: Bearer dev-secret`. Without the header the server returns
+`401` with `WWW-Authenticate: Bearer`.
+
 ## Run
 
 ```bash
