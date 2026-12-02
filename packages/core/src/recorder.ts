@@ -12,6 +12,8 @@ export interface TimelineEvent {
   channel: Channel;
   dir: Direction;
   msg: JSONRPCMessage;
+  /** Identifies the View instance when multiple Views are/were open. */
+  viewId?: string;
 }
 
 export interface Recording {

@@ -1,10 +1,13 @@
 import * as vscode from "vscode";
+import type { TimelineEvent } from "@dhananjay-jsr/mcp-inspector-core";
 import { appViewTemplate } from "./appViewTemplate.generated";
 
 export type ViewRequestHandler = (
 	webview: vscode.Webview,
 	data: { id?: number; method?: string; params?: unknown },
 ) => Promise<void>;
+
+export type ViewEventHandler = (event: TimelineEvent) => void;
 
 /**
  * A dedicated editor panel for one MCP App View. It can sit beside the
@@ -17,6 +20,7 @@ export class MCPAppViewPanel {
 	private readonly _panel: vscode.WebviewPanel;
 	private readonly _extensionUri: vscode.Uri;
 	private readonly _onRequest: ViewRequestHandler;
+	private readonly _onViewEvent: ViewEventHandler;
 	private readonly _disposables: vscode.Disposable[] = [];
 	private _lastPayload: unknown;
 
@@ -24,10 +28,12 @@ export class MCPAppViewPanel {
 		panel: vscode.WebviewPanel,
 		extensionUri: vscode.Uri,
 		onRequest: ViewRequestHandler,
+		onViewEvent: ViewEventHandler,
 	) {
 		this._panel = panel;
 		this._extensionUri = extensionUri;
 		this._onRequest = onRequest;
+		this._onViewEvent = onViewEvent;
 
 		this._panel.webview.html = this._html();
 
@@ -41,6 +47,10 @@ export class MCPAppViewPanel {
 				}
 				if (message.command === "viewRequest") {
 					await this._onRequest(this._panel.webview, message.data);
+					return;
+				}
+				if (message.command === "viewEvent") {
+					this._onViewEvent(message.data as TimelineEvent);
 				}
 			},
 			null,
@@ -66,6 +76,7 @@ export class MCPAppViewPanel {
 		title: string,
 		payload: unknown,
 		onRequest: ViewRequestHandler,
+		onViewEvent: ViewEventHandler,
 	): MCPAppViewPanel {
 		if (MCPAppViewPanel.current) {
 			const current = MCPAppViewPanel.current;
@@ -86,9 +97,10 @@ export class MCPAppViewPanel {
 			},
 		);
 
-		const instance = new MCPAppViewPanel(panel, extensionUri, onRequest);
+		const instance = new MCPAppViewPanel(panel, extensionUri, onRequest, onViewEvent);
 		MCPAppViewPanel.current = instance;
-		instance.post(payload);
+		// The webview sends "ready" after its script is listening; post then.
+		instance._lastPayload = payload;
 		return instance;
 	}
 

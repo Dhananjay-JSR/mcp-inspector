@@ -4,8 +4,6 @@ const HOST_INFO = { name: "mcp-inspector", version: "1.0.0" };
 const HOST_CAPABILITIES = {
   tools: { call: true },
   resources: { read: true },
-  message: true,
-  updateModelContext: true,
 };
 
 let active = null;
@@ -39,14 +37,35 @@ class ViewHost {
     this.container = container;
     this.html = payload.html;
     this.csp = payload.csp;
-    this.args = payload.args || {};
-    this.result = payload.result;
+    this.execution = payload.execution || null;
+    this.hasExecution =
+      Boolean(this.execution) ||
+      payload.args !== undefined ||
+      payload.result !== undefined;
+    this.args = this.execution
+      ? (this.execution.arguments ?? {})
+      : payload.args;
+    this.result = this.execution
+      ? (this.execution.result ?? {
+          content: [
+            {
+              type: "text",
+              text: this.execution.error || "Tool failed",
+            },
+          ],
+          isError: true,
+        })
+      : payload.result;
     this.onIssue = payload.onIssue;
     this.iframe = null;
     this.pending = new Map();
     this.nextId = 1;
     this.initialized = false;
     this.onMessage = this.handleMessage.bind(this);
+    this.viewId =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     window.addEventListener("message", this.onMessage);
   }
 
@@ -78,6 +97,7 @@ class ViewHost {
   post(message) {
     if (this.iframe && this.iframe.contentWindow) {
       this.iframe.contentWindow.postMessage(message, "*");
+      recordEvent(this.viewId, "out", message);
     }
   }
 
@@ -85,8 +105,8 @@ class ViewHost {
     this.post({ jsonrpc: "2.0", id, result });
   }
 
-  fail(id, message) {
-    this.post({ jsonrpc: "2.0", id, error: { code: -32603, message: String(message) } });
+  fail(id, message, code = -32603) {
+    this.post({ jsonrpc: "2.0", id, error: { code, message: String(message) } });
   }
 
   resolve(data) {
@@ -97,7 +117,7 @@ class ViewHost {
     this.pending.delete(data.id);
     if (data.error) {
       const message = data.error.message || "View request failed";
-      this.onIssue?.("tool", { message });
+      this.onIssue?.(entry.method === "tools/call" ? "tool" : "request", { message });
       entry.reject(new Error(message));
     } else {
       entry.resolve(data.result);
@@ -123,6 +143,8 @@ class ViewHost {
       return;
     }
 
+    recordEvent(this.viewId, "in", message);
+
     if (message.id !== undefined && this.pending.has(message.id)) {
       this.resolve(message);
       return;
@@ -134,16 +156,18 @@ class ViewHost {
     }
 
     if (message.method === "ui/notifications/initialized") {
-      this.post({
-        jsonrpc: "2.0",
-        method: "ui/notifications/tool-input",
-        params: { arguments: this.args },
-      });
-      this.post({
-        jsonrpc: "2.0",
-        method: "ui/notifications/tool-result",
-        params: this.result,
-      });
+      if (this.hasExecution) {
+        this.post({
+          jsonrpc: "2.0",
+          method: "ui/notifications/tool-input",
+          params: { arguments: this.args },
+        });
+        this.post({
+          jsonrpc: "2.0",
+          method: "ui/notifications/tool-result",
+          params: this.result,
+        });
+      }
       return;
     }
 
@@ -178,6 +202,7 @@ class ViewHost {
     if (method === "tools/call" || method === "resources/read") {
       const id = this.nextId++;
       this.pending.set(id, {
+        method,
         resolve: (result) => this.respond(message.id, result),
         reject: (error) => this.fail(message.id, error.message),
       });
@@ -185,7 +210,21 @@ class ViewHost {
       return;
     }
 
-    this.respond(message.id, {});
+    if (method === "ping") {
+      this.respond(message.id, {});
+      return;
+    }
+
+    this.onIssue?.("request", { message: `Method not found: ${method}` });
+    this.fail(message.id, `Method not found: ${method}`, -32601);
+  }
+}
+
+function recordEvent(viewId, dir, msg) {
+  try {
+    send("viewEvent", { t: Date.now(), channel: "view", dir, msg, viewId });
+  } catch {
+    // The bridge may be unavailable during teardown.
   }
 }
 

@@ -72,6 +72,7 @@ export async function run(): Promise<void> {
       result: { content: [] },
     },
     async () => {},
+    () => {},
   );
 
   const appHtml = (appPanel as unknown as {

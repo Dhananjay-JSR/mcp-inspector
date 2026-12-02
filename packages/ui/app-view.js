@@ -21,10 +21,15 @@ onAny((message) => {
 		return;
 	}
 
-	setStatus(`${data.tool} · ${data.uri}`);
+	setStatus(
+		data.execution
+			? `${data.execution.toolName} · execution ${data.execution.id}`
+			: 'No execution context',
+	);
 	mountView(container, {
 		html: data.html,
 		csp: data.csp,
+		execution: data.execution,
 		args: data.args,
 		result: data.result,
 		onIssue: (kind, issue) => {
@@ -38,6 +43,11 @@ onAny((message) => {
 			} else if (kind === "tool") {
 				setStatus(
 					`Tool call rejected: ${(issue && issue.message) || "unknown"}`,
+					true,
+				);
+			} else if (kind === "request") {
+				setStatus(
+					`Request rejected: ${(issue && issue.message) || "unknown"}`,
 					true,
 				);
 			}

@@ -8,8 +8,6 @@
   var HOST_CAPABILITIES = {
     tools: { call: true },
     resources: { read: true },
-    message: true,
-    updateModelContext: true,
   };
 
   var state = {
@@ -47,11 +45,11 @@
     toView({ jsonrpc: "2.0", id: id, result: result });
   }
 
-  function fail(id, message) {
+  function fail(id, message, code) {
     toView({
       jsonrpc: "2.0",
       id: id,
-      error: { code: -32603, message: String(message) },
+      error: { code: code || -32603, message: String(message) },
     });
   }
 
@@ -234,6 +232,11 @@
 
     state.viewRequests.push(method);
 
+    if (method === "ping") {
+      respond(msg.id, {});
+      return;
+    }
+
     if (method === "tools/call" || method === "resources/read") {
       Promise.resolve(window.__hostCall(method, msg.params))
         .then(function (result) {
@@ -251,6 +254,6 @@
       return;
     }
 
-    respond(msg.id, {});
+    fail(msg.id, `Method not found: ${method}`, -32601);
   }
 })();

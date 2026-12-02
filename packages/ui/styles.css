@@ -368,6 +368,7 @@ button.secondary:hover {
 .tool-mode {
 	display: flex;
 	justify-content: flex-end;
+	gap: 14px;
 	margin-bottom: 10px;
 }
 .tool-mode-label {
@@ -1171,4 +1172,144 @@ body.connected #connectionSetup {
 body.connected #changeConnectionButton {
 	display: inline-block;
 	min-width: 0;
+}
+
+/* App details: tools, execution context, rendering state. */
+.app-card-tools {
+	display: block;
+	margin: 8px 0 6px;
+}
+
+.app-card-tools-heading {
+	margin-bottom: 4px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.app-tool-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 0;
+	font-size: 12px;
+}
+
+.app-tool-row code {
+	padding: 1px 5px;
+	border-radius: 3px;
+	background: var(--vscode-textCodeBlock-background, #8882);
+}
+
+.app-tool-row .app-link {
+	margin-left: auto;
+}
+
+.app-context {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0 4px;
+	font-size: 12px;
+}
+
+.app-context select {
+	flex: 1;
+	min-width: 0;
+}
+
+.app-view-state {
+	margin: 2px 0 6px;
+	font-size: 11px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.app-card-title {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 12px;
+	font-weight: 600;
+	word-break: break-all;
+}
+
+/* Execution history and protocol inspector. */
+.section-panel {
+	margin-top: 24px;
+	padding-top: 12px;
+	border-top: 1px solid var(--vscode-panel-border, #8883);
+}
+
+.section-panel > summary {
+	cursor: pointer;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.section-panel[open] > summary {
+	margin-bottom: 8px;
+}
+
+.execution {
+	margin: 4px 0;
+	font-size: 12px;
+}
+
+.execution > summary {
+	cursor: pointer;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
+}
+
+.execution pre,
+.protocol-entry pre {
+	max-height: 240px;
+	margin: 6px 0;
+	padding: 8px;
+	overflow: auto;
+	border-radius: 3px;
+	background: var(--vscode-textCodeBlock-background, #8882);
+	font: 11px var(--vscode-editor-font-family, monospace);
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.execution-source {
+	margin: 2px 0;
+	font-size: 11px;
+	opacity: 0.7;
+}
+
+.protocol-toolbar {
+	display: flex;
+	gap: 6px;
+	margin: 8px 0;
+}
+
+.protocol-toolbar .active {
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.protocol-group-heading {
+	margin: 12px 0 4px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.protocol-entry {
+	margin: 4px 0;
+	font-size: 12px;
+}
+
+.protocol-entry > summary {
+	cursor: pointer;
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 11px;
 }

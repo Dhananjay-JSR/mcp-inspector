@@ -394,6 +394,13 @@ export class MCPClient implements IMCPClient {
     return this.mcp.readResource({ uri });
   }
 
+  getRecording(): Recording {
+    return {
+      startedAt: this.recording.startedAt,
+      events: [...this.recording.events],
+    };
+  }
+
   async refreshTools(): Promise<Tool[]> {
     if (!this.transport) {
       return [];

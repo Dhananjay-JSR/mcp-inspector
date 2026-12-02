@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import { MCPClient } from '../transport/MCPTransport';
 import { vscodeNotifier } from '../transport/vscodeNotifier';
 import { clientInfo } from '../transport/clientInfo';
-import type { Tool } from '@dhananjay-jsr/mcp-inspector-core';
+import { ExecutionStore } from '@dhananjay-jsr/mcp-inspector-core';
+import type { ExecutionSource, TimelineEvent, Tool, ToolExecution, ToolResult } from '@dhananjay-jsr/mcp-inspector-core';
 import { normalizeTlsConfig, readTlsConfig, saveTlsConfig } from '../transport/tlsSettings';
 import { buildToolArguments, buildToolFields, parseRawArguments } from '@dhananjay-jsr/mcp-inspector-core';
 import type { ToolField } from '@dhananjay-jsr/mcp-inspector-core';
@@ -26,6 +27,8 @@ export class MCPInspectorPanel {
 	private _disposables: vscode.Disposable[] = [];
     private _mcpClient: MCPClient | null = null;
     private _tools = new Map<string, Tool>();
+    private readonly _executions = new ExecutionStore();
+    private _viewEvents: TimelineEvent[] = [];
     private readonly _isWeb: boolean;
     private readonly _secrets?: vscode.SecretStorage;
 
@@ -66,11 +69,21 @@ export class MCPInspectorPanel {
                     case 'refresh':
                         await this.handleRefresh();
                         break;
-                    case 'renderApps':
-                        await this.handleRenderApps(
-                            message.data?.tool,
+                    case 'renderApp':
+                        await this.handleRenderApp(
+                            message.data?.uri,
                             message.data?.target === 'beside' ? 'beside' : 'inline',
+                            message.data?.executionId,
                         );
+                        break;
+                    case 'viewEvent':
+                        this.recordViewEvent(message.data);
+                        break;
+                    case 'getExecutions':
+                        this.postExecutions();
+                        break;
+                    case 'getProtocol':
+                        void this.postProtocol();
                         break;
                     case 'viewRequest':
                         await this.handleViewRequest(this._panel.webview, message.data);
@@ -193,6 +206,7 @@ export class MCPInspectorPanel {
     private async handleStdioConnection(connectionData: any) {
 		try {
 			// Create a new MCP client for this session
+			MCPAppViewPanel.current?.dispose();
 			this._tools.clear();
 			this._mcpClient = new MCPClient(this._secrets, undefined, vscodeNotifier, clientInfo());
 
@@ -213,6 +227,10 @@ export class MCPInspectorPanel {
 						tools: this.rememberTools(result.tools)
 					}
 				});
+				this._viewEvents = [];
+				this._executions.clear();
+				this.postExecutions();
+				void this.postProtocol();
 				void this.handleAppsCheck();
 			} else {
 				// Send error message back to webview
@@ -246,6 +264,7 @@ export class MCPInspectorPanel {
 			if (connectionData.tls) {
 				await saveTlsConfig(tls);
 			}
+			MCPAppViewPanel.current?.dispose();
 			this._tools.clear();
 			this._mcpClient = new MCPClient(this._secrets, tls, vscodeNotifier, clientInfo());
 
@@ -279,6 +298,10 @@ export class MCPInspectorPanel {
 						transport: result.transport
 					}
 				});
+				this._viewEvents = [];
+				this._executions.clear();
+				this.postExecutions();
+				void this.postProtocol();
 				void this.handleAppsCheck();
 			} else {
 				this._panel.webview.postMessage({
@@ -386,6 +409,10 @@ export class MCPInspectorPanel {
 			MCPAppViewPanel.current?.dispose();
 			this._mcpClient = null;
 			this._tools.clear();
+			this._viewEvents = [];
+			this._executions.clear();
+			this.postExecutions();
+			void this.postProtocol();
 			
 			// Send disconnect status to webview
 			this._panel.webview.postMessage({
@@ -411,7 +438,7 @@ export class MCPInspectorPanel {
 		});
 
 		try {
-			const tools = await this._mcpClient.refreshTools();
+			const tools = this.rememberTools(await this._mcpClient.refreshTools());
 			this._panel.webview.postMessage({
 				command: 'toolsUpdated',
 				data: { tools },
@@ -441,6 +468,7 @@ export class MCPInspectorPanel {
 		try {
 			const result = await this._mcpClient.checkApps();
 			this._panel.webview.postMessage({ command: 'appsFindings', data: result });
+			void this.postProtocol();
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this._panel.webview.postMessage({
@@ -451,34 +479,67 @@ export class MCPInspectorPanel {
 					connectError: message,
 				},
 			});
+			void this.postProtocol();
 		}
 	}
 
-	private async handleRenderApps(
-		toolName?: string,
+	private async handleRenderApp(
+		uri: string | undefined,
 		target: 'inline' | 'beside' = 'inline',
+		executionId?: string,
 	) {
 		if (!this._mcpClient) {
 			return;
 		}
 
-		const tools = [...this._tools.values()];
-		const tool = toolName
-			? this._tools.get(toolName)
-			: tools.find(candidate => uiUriOf(candidate));
-		const uri = tool ? uiUriOf(tool) : undefined;
-
-		if (!tool || !uri) {
+		if (!uri) {
 			this._panel.webview.postMessage({
 				command: 'appsStatus',
-				data: { phase: 'No tool declares a UI resource.', failed: true },
+				data: { phase: 'No App resource was selected.', failed: true },
 			});
 			return;
 		}
 
+		const toolsForUri = [...this._tools.values()].filter(tool => uiUriOf(tool) === uri);
+		if (toolsForUri.length === 0) {
+			this._panel.webview.postMessage({
+				command: 'appsStatus',
+				data: { phase: `No tool declares ${uri}.`, failed: true },
+			});
+			return;
+		}
+
+		let execution: ToolExecution | undefined;
+		if (executionId) {
+			execution = this._executions.get(executionId);
+			if (!execution) {
+				this._panel.webview.postMessage({
+					command: 'appsStatus',
+					data: { phase: `Execution ${executionId} was not found.`, failed: true },
+				});
+				return;
+			}
+
+			const executionTool = this._tools.get(execution.toolName);
+			if (!executionTool || uiUriOf(executionTool) !== uri) {
+				this._panel.webview.postMessage({
+					command: 'appsStatus',
+					data: {
+						phase: `Execution ${execution.id} belongs to ${execution.toolName}, which is not linked to ${uri}.`,
+						failed: true,
+					},
+				});
+				return;
+			}
+		}
+
 		this._panel.webview.postMessage({
 			command: 'appsStatus',
-			data: { phase: `Rendering ${tool.name}…` },
+			data: {
+				phase: execution
+					? `Loading ${uri} with execution ${execution.id}…`
+					: `Loading ${uri}…`,
+			},
 		});
 
 		try {
@@ -503,39 +564,40 @@ export class MCPInspectorPanel {
 				throw new Error('The UI resource returned no HTML.');
 			}
 
-			const call = await this._mcpClient.executeTool(tool.name, {});
-			const result = call.result ?? {
-				content: call.error ? [{ type: 'text', text: call.error }] : [],
-				isError: !call.success,
-			};
-			const meta = tool._meta as { ui?: { csp?: unknown } } | undefined;
-			const csp = meta?.ui?.csp ?? content?._meta?.ui?.csp;
+			const csp = toolsForUri
+				.map(tool => (tool._meta as { ui?: { csp?: unknown } } | undefined)?.ui?.csp)
+				.find(Boolean) ?? content?._meta?.ui?.csp;
 
 			const payload = {
-				tool: tool.name,
 				uri,
 				html,
 				csp,
-				args: {},
-				result,
-				success: call.success,
-				error: call.error,
+				tool: execution?.toolName ?? null,
+				execution: execution ?? null,
+				executionId: execution?.id,
+				args: execution?.arguments,
+				result: execution?.result,
+				success: execution ? execution.status === 'success' : undefined,
+				error: execution?.error,
 			};
 
 			if (target === 'beside') {
 				MCPAppViewPanel.show(
 					this._extensionUri,
-					`MCP App: ${tool.name}`,
+					`MCP App: ${uri}`,
 					payload,
 					(webview, data) => this.handleViewRequest(webview, data),
+					event => this.recordViewEvent(event),
 				);
 				this._panel.webview.postMessage({
 					command: 'appsStatus',
-					data: { phase: `Opened ${tool.name} beside.` },
+					data: { phase: `Opened ${uri} beside.` },
 				});
 			} else {
 				this._panel.webview.postMessage({ command: 'appsRender', data: payload });
 			}
+
+			void this.postProtocol();
 		} catch (error) {
 			this._panel.webview.postMessage({
 				command: 'appsStatus',
@@ -545,6 +607,67 @@ export class MCPInspectorPanel {
 				},
 			});
 		}
+	}
+
+	private recordExecution(
+		toolName: string,
+		args: Record<string, unknown>,
+		call: ToolResult,
+		source: ExecutionSource,
+		startedAt: number,
+	): ToolExecution {
+		const result = call.result as ToolExecution['result'];
+		const isError = Boolean((result as { isError?: boolean } | undefined)?.isError);
+		const execution = this._executions.add({
+			toolName,
+			arguments: args,
+			result,
+			status: call.success && !isError ? 'success' : 'error',
+			duration: Date.now() - startedAt,
+			error: call.error,
+			source,
+		});
+
+		this.postExecutions();
+		void this.postProtocol();
+		return execution;
+	}
+
+	private postExecutions(): void {
+		this._panel.webview.postMessage({
+			command: 'executions',
+			data: { executions: this._executions.list() },
+		});
+	}
+
+	private async postProtocol(): Promise<void> {
+		const events: TimelineEvent[] = [];
+		const recording = this._mcpClient?.getRecording();
+		if (recording) {
+			for (const event of recording.events) {
+				events.push({ ...event, t: recording.startedAt + event.t });
+			}
+		}
+
+		events.push(...this._viewEvents);
+		events.sort((left, right) => left.t - right.t);
+
+		this._panel.webview.postMessage({
+			command: 'protocolEvents',
+			data: { events: events.slice(-2000) },
+		});
+	}
+
+	private recordViewEvent(event: TimelineEvent): void {
+		if (!event || event.channel !== 'view' || !event.msg) {
+			return;
+		}
+
+		this._viewEvents.push(event);
+		if (this._viewEvents.length > 1000) {
+			this._viewEvents.shift();
+		}
+		void this.postProtocol();
 	}
 
 	private async handleViewRequest(
@@ -578,9 +701,17 @@ export class MCPInspectorPanel {
 					return;
 				}
 
+				const startedAt = Date.now();
 				const call = await this._mcpClient.executeTool(
 					name,
 					data.params?.arguments ?? {},
+				);
+				this.recordExecution(
+					name,
+					data.params?.arguments ?? {},
+					call,
+					'view',
+					startedAt,
 				);
 				const result = call.success
 					? call.result
@@ -598,6 +729,7 @@ export class MCPInspectorPanel {
 					command: 'viewResponse',
 					data: { id, result },
 				});
+				void this.postProtocol();
 				return;
 			}
 
@@ -663,12 +795,36 @@ export class MCPInspectorPanel {
 				return;
 			}
 
+			const startedAt = Date.now();
 			const result = await this._mcpClient.executeTool(toolName, built.arguments);
-			
+			const execution = this.recordExecution(
+				toolName,
+				built.arguments,
+				result,
+				payload?.render ? 'run-and-render' : 'manual',
+				startedAt,
+			);
+
 			this._panel.webview.postMessage({
 				command: 'toolExecutionResponse',
-				data: result
+				data: { ...result, executionId: execution.id, execution },
 			});
+
+			if (payload?.render) {
+				const uri = uiUriOf(tool);
+				if (uri) {
+					await this.handleRenderApp(
+						uri,
+						payload?.target === 'beside' ? 'beside' : 'inline',
+						execution.id,
+					);
+				} else {
+					this._panel.webview.postMessage({
+						command: 'appsStatus',
+						data: { phase: `${tool.name} has no App to render.`, failed: true },
+					});
+				}
+			}
 		} catch (error) {
 			const message = error instanceof Error ? error.message : 'Unknown error occurred';
 			this._panel.webview.postMessage({

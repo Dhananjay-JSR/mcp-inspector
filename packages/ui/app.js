@@ -379,6 +379,9 @@ function transportName(transport) {
 let connectedTools = [];
 let connectedTransport = '';
 let lastAppsResult = null;
+let executions = [];
+let protocolEvents = [];
+let protocolView = 'hierarchical';
 
 function toolUi(tool) {
 	const meta = tool && tool._meta;
@@ -401,7 +404,7 @@ function appGroups(tools) {
 			continue;
 		}
 		if (!groups.has(ui.uri)) {
-			groups.set(ui.uri, { uri: ui.uri, title: tool.name, tools: [] });
+			groups.set(ui.uri, { uri: ui.uri, tools: [] });
 		}
 		groups.get(ui.uri).tools.push({ tool, ui });
 	}
@@ -514,6 +517,7 @@ function scrollToApp(uri) {
 }
 
 function renderAppsPanel() {
+	disposeView();
 	const panel = document.getElementById('appsPanel');
 	const groups = appGroups(connectedTools);
 	const findings = (lastAppsResult && lastAppsResult.findings) || [];
@@ -586,13 +590,10 @@ function renderAppsPanel() {
 		titleWrap.className = 'app-card-title-wrap';
 		const title = document.createElement('strong');
 		title.className = 'app-card-title';
-		title.textContent = group.title;
-
+		title.textContent = group.uri;
 		const meta = document.createElement('div');
 		meta.className = 'app-card-meta';
-		meta.textContent = group.tools.length > 1
-			? group.uri + ' · ' + group.tools.length + ' tools'
-			: group.uri;
+		meta.textContent = group.tools.length + (group.tools.length === 1 ? ' tool' : ' tools');
 		titleWrap.append(title, meta);
 
 		const actions = document.createElement('div');
@@ -606,33 +607,75 @@ function renderAppsPanel() {
 				: warnings
 					? warnings + (warnings === 1 ? ' warning' : ' warnings')
 					: notCallable.length
-						? 'not app-callable'
+						? notCallable.length === group.tools.length
+							? 'not app-callable'
+							: notCallable.length + ' of ' + group.tools.length + ' not app-callable'
 						: 'OK';
 		const openBeside = document.createElement('button');
 		openBeside.type = 'button';
 		openBeside.className = 'app-open-beside';
 		openBeside.textContent = 'Open beside';
-		openBeside.addEventListener('click', () => openAppBeside(group.tools[0].tool.name));
+		openBeside.title = 'Read the UI resource and initialize the App beside the inspector';
+		openBeside.addEventListener('click', () => openAppBeside(group.uri, selectedExecutionId(card)));
 		const render = document.createElement('button');
 		render.type = 'button';
 		render.className = 'secondary';
 		render.textContent = 'Render here';
-		render.addEventListener('click', () => renderApps(group.tools[0].tool.name, group.uri));
+		render.title = 'Read the UI resource and initialize the App; does not run a tool';
+		render.addEventListener('click', () => renderApps(group.uri, selectedExecutionId(card)));
 		actions.append(status, openBeside, render);
 		header.append(titleWrap, actions);
+
+		const toolsList = document.createElement('div');
+		toolsList.className = 'app-card-tools';
+		const toolsHeading = document.createElement('div');
+		toolsHeading.className = 'app-card-tools-heading';
+		toolsHeading.textContent = 'Tools';
+		toolsList.append(toolsHeading);
+		for (const entry of group.tools) {
+			const row = document.createElement('div');
+			row.className = 'app-tool-row';
+			const name = document.createElement('code');
+			name.textContent = entry.tool.name;
+			row.append(name, visibilityChips(entry.ui));
+			const runRender = document.createElement('button');
+			runRender.type = 'button';
+			runRender.className = 'app-link';
+			runRender.textContent = 'Run & render';
+			runRender.title = 'Run this tool, then render this App with the result';
+			runRender.addEventListener('click', () => {
+				showToolModal(entry.tool.name, entry.tool.fields || [], {
+					renderAppUri: group.uri,
+				});
+			});
+			row.append(runRender);
+			toolsList.append(row);
+		}
+
+		const contextRow = document.createElement('label');
+		contextRow.className = 'app-context';
+		const contextLabel = document.createElement('span');
+		contextLabel.textContent = 'Initial context';
+		const select = document.createElement('select');
+		select.className = 'app-execution';
+		populateExecutionSelect(select, group);
+		contextRow.append(contextLabel, select);
+
+		const viewState = document.createElement('div');
+		viewState.className = 'app-view-state';
+		viewState.textContent = 'Not rendered';
 
 		const view = document.createElement('div');
 		view.className = 'app-view';
 		view.hidden = true;
 
-		card.append(header);
+		card.append(header, toolsList, contextRow, viewState);
 		for (const finding of appFindings) {
 			card.append(findingCard(finding, false));
 		}
 		card.append(view);
 		list.append(card);
 	}
-
 	if (sectionFindings.length > 0) {
 		const heading = document.createElement('h3');
 		heading.className = 'apps-section-heading';
@@ -661,6 +704,272 @@ function renderAppsFindings(result) {
 	renderAppsPanel();
 }
 
+function renderExecutions() {
+	const list = document.getElementById('executionsList');
+	const count = document.getElementById('executionCount');
+	if (!list || !count) {
+		return;
+	}
+
+	count.textContent = String(executions.length);
+	list.replaceChildren();
+
+	if (executions.length === 0) {
+		const empty = document.createElement('p');
+		empty.className = 'apps-empty';
+		empty.textContent = 'No executions yet. Run a tool or use Run & render.';
+		list.append(empty);
+		return;
+	}
+
+	for (const execution of executions) {
+		const details = document.createElement('details');
+		details.className = 'execution';
+
+		const summary = document.createElement('summary');
+		summary.textContent =
+			'#' +
+			execution.id.split('-').pop() +
+			' · ' +
+			execution.toolName +
+			' · ' +
+			execution.status +
+			(execution.duration !== undefined ? ' · ' + execution.duration + 'ms' : '') +
+			' · ' +
+			new Date(execution.timestamp).toLocaleTimeString();
+		details.append(summary);
+
+		const args = document.createElement('pre');
+		args.textContent = 'Arguments\n' + JSON.stringify(execution.arguments, null, 2);
+		details.append(args);
+
+		const result = document.createElement('pre');
+		result.textContent =
+			'Result\n' +
+			JSON.stringify(
+				execution.result !== undefined ? execution.result : { error: execution.error },
+				null,
+				2,
+			);
+		details.append(result);
+
+		if (execution.source) {
+			const source = document.createElement('p');
+			source.className = 'execution-source';
+			source.textContent = 'Source: ' + execution.source;
+			details.append(source);
+		}
+
+		list.append(details);
+	}
+}
+
+function protocolEntries(events) {
+	const pending = new Map();
+	const entries = [];
+
+	for (const event of events) {
+		const message = event.msg || {};
+		if (message.id !== undefined) {
+			const requestSide =
+				(event.channel === 'server' && event.dir === 'out') ||
+				(event.channel !== 'server' && event.dir === 'in');
+			const key = event.channel + ':' + (event.viewId || '') + ':' + message.id;
+
+			if (requestSide) {
+				const entry = { request: event, response: null };
+				pending.set(key, entry);
+				entries.push(entry);
+				continue;
+			}
+
+			const entry = pending.get(key);
+			if (entry) {
+				entry.response = event;
+				pending.delete(key);
+				continue;
+			}
+		}
+
+		entries.push({ request: event, response: null });
+	}
+
+	return entries.sort((left, right) => left.request.t - right.request.t);
+}
+
+function protocolGroup(entry) {
+	const message = entry.request.msg || {};
+	const method = typeof message.method === 'string' ? message.method : '';
+
+	if (entry.request.channel === 'server') {
+		if (method === 'resources/read') {
+			return 'Resource loading';
+		}
+		if (method === 'tools/call') {
+			return 'Tool execution';
+		}
+		return 'Server messages';
+	}
+
+	if (method === 'ui/initialize' || method === 'ui/notifications/initialized') {
+		return 'App initialization';
+	}
+	if (
+		method === 'ui/notifications/tool-input' ||
+		method === 'ui/notifications/tool-result' ||
+		method === 'tools/call'
+	) {
+		return 'Tool execution';
+	}
+	if (method === 'resources/read') {
+		return 'Resource loading';
+	}
+	if (method === 'ui/message' || method === 'ui/update-model-context') {
+		return 'App interaction';
+	}
+	return entry.request.dir === 'in' ? 'View → Host' : 'Host → View';
+}
+
+function protocolTime(t, first) {
+	return ((t - first) / 1000).toFixed(3) + 's';
+}
+
+function protocolEntryCard(entry, first) {
+	const request = entry.request;
+	const response = entry.response;
+	const message = request.msg || {};
+	const method =
+		typeof message.method === 'string'
+			? message.method
+			: message.error
+				? 'error'
+				: 'response';
+	const duration = response ? response.t - request.t : undefined;
+
+	const details = document.createElement('details');
+	details.className = 'protocol-entry';
+	const summary = document.createElement('summary');
+	summary.textContent =
+		method +
+		(message.id !== undefined ? ' #' + message.id : '') +
+		' · ' +
+		request.channel +
+		' ' +
+		request.dir +
+		' · ' +
+		protocolTime(request.t, first) +
+		(duration !== undefined ? ' · ' + duration + 'ms' : '');
+	details.append(summary);
+
+	const requestPre = document.createElement('pre');
+	requestPre.textContent = 'Request\n' + JSON.stringify(message, null, 2);
+	details.append(requestPre);
+
+	if (response) {
+		const responsePre = document.createElement('pre');
+		responsePre.textContent =
+			'Response\n' + JSON.stringify(response.msg, null, 2);
+		details.append(responsePre);
+	}
+
+	return details;
+}
+
+function setProtocolView(view) {
+	protocolView = view === 'raw' ? 'raw' : 'hierarchical';
+	renderProtocol();
+}
+
+function renderProtocol() {
+	const list = document.getElementById('protocolList');
+	const count = document.getElementById('protocolCount');
+	if (!list || !count) {
+		return;
+	}
+
+	count.textContent = String(protocolEvents.length);
+	document.getElementById('protocolHierarchyButton')?.classList.toggle(
+		'active',
+		protocolView === 'hierarchical',
+	);
+	document.getElementById('protocolRawButton')?.classList.toggle(
+		'active',
+		protocolView === 'raw',
+	);
+
+	list.replaceChildren();
+	if (protocolEvents.length === 0) {
+		const empty = document.createElement('p');
+		empty.className = 'apps-empty';
+		empty.textContent = 'No protocol events yet.';
+		list.append(empty);
+		return;
+	}
+
+	const first = protocolEvents[0].t;
+
+	if (protocolView === 'raw') {
+		for (const event of protocolEvents) {
+			const message = event.msg || {};
+			const method =
+				typeof message.method === 'string'
+					? message.method
+					: message.error
+						? 'error'
+						: 'response';
+			const details = document.createElement('details');
+			details.className = 'protocol-entry';
+			const summary = document.createElement('summary');
+			summary.textContent =
+				protocolTime(event.t, first) +
+				' · ' +
+				event.channel +
+				' ' +
+				event.dir +
+				' · ' +
+				method +
+				(message.id !== undefined ? ' #' + message.id : '');
+			details.append(summary);
+			const pre = document.createElement('pre');
+			pre.textContent = JSON.stringify(message, null, 2);
+			details.append(pre);
+			list.append(details);
+		}
+		return;
+	}
+
+	const order = [
+		'Resource loading',
+		'App initialization',
+		'Tool execution',
+		'Host → View',
+		'View → Host',
+		'App interaction',
+		'Server messages',
+	];
+	const groups = new Map(order.map(name => [name, []]));
+	for (const entry of protocolEntries(protocolEvents)) {
+		const name = protocolGroup(entry);
+		if (!groups.has(name)) {
+			groups.set(name, []);
+		}
+		groups.get(name).push(entry);
+	}
+
+	for (const [name, entries] of groups) {
+		if (entries.length === 0) {
+			continue;
+		}
+		const heading = document.createElement('h4');
+		heading.className = 'protocol-group-heading';
+		heading.textContent = name;
+		list.append(heading);
+		for (const entry of entries) {
+			list.append(protocolEntryCard(entry, first));
+		}
+	}
+}
+
 function refreshAll() {
 	if (!isConnected) {
 		return;
@@ -669,32 +978,71 @@ function refreshAll() {
 	send('refresh');
 }
 
-function openAppBeside(tool) {
-	if (!tool) {
-		return;
+function executionsForGroup(group) {
+	const names = new Set(group.tools.map(entry => entry.tool.name));
+	return executions.filter(execution => names.has(execution.toolName));
+}
+
+function populateExecutionSelect(select, group) {
+	const previous = select.value;
+	select.replaceChildren();
+
+	const none = document.createElement('option');
+	none.value = '';
+	none.textContent = 'No execution (initialize only)';
+	select.append(none);
+
+	for (const execution of executionsForGroup(group)) {
+		const option = document.createElement('option');
+		option.value = execution.id;
+		const time = new Date(execution.timestamp).toLocaleTimeString();
+		option.textContent =
+			execution.toolName +
+			' · ' +
+			execution.status +
+			' · ' +
+			time +
+			' · #' +
+			execution.id.split('-').pop();
+		select.append(option);
 	}
-	setAppsSummary('Opening ' + tool + ' beside…');
-	send('renderApps', { tool: targetTool(tool), target: 'beside' });
+
+	if (Array.from(select.options).some(option => option.value === previous)) {
+		select.value = previous;
+	}
 }
 
-function targetTool(tool) {
-	const group = appGroups(connectedTools).find(candidate =>
-		candidate.tools.some(entry => entry.tool.name === tool)
-	);
-	return group ? group.tools[0].tool.name : tool;
+function selectedExecutionId(card) {
+	const select = card && card.querySelector('.app-execution');
+	return select && select.value ? select.value : undefined;
 }
 
-function renderApps(tool, uri) {
+function updateAppExecutionOptions() {
 	const groups = appGroups(connectedTools);
-	const group = (uri && groups.find(candidate => candidate.uri === uri)) ||
-		(tool && groups.find(candidate => candidate.tools.some(entry => entry.tool.name === tool)));
-	const target = group ? group.tools[0].tool.name : tool;
-	if (!target) {
-		setAppsSummary('No tool declares a UI resource.', 'fail');
+	document.querySelectorAll('.app-card').forEach(card => {
+		const group = groups.find(candidate => candidate.uri === card.dataset.appUri);
+		const select = card.querySelector('.app-execution');
+		if (group && select) {
+			populateExecutionSelect(select, group);
+		}
+	});
+}
+
+function openAppBeside(uri, executionId) {
+	if (!uri) {
 		return;
 	}
-	setAppsSummary('Rendering ' + target + '…');
-	send('renderApps', { tool: target });
+	setAppsSummary('Opening ' + uri + ' beside…');
+	send('renderApp', { uri, target: 'beside', executionId });
+}
+
+function renderApps(uri, executionId) {
+	if (!uri) {
+		setAppsSummary('No App resource was selected.', 'fail');
+		return;
+	}
+	setAppsSummary('Rendering ' + uri + '…');
+	send('renderApp', { uri, target: 'inline', executionId });
 }
 
 function displayTools(tools) {
@@ -752,6 +1100,10 @@ onAny(message => {
 				hideErrorCard();
 				connectedTools = [];
 				connectedTransport = '';
+				executions = [];
+				protocolEvents = [];
+				renderExecutions();
+				renderProtocol();
 				renderAppsFindings(null);
 				disposeView();
 			} else if (message.data.success) {
@@ -759,6 +1111,10 @@ onAny(message => {
 				connectedTools = tools;
 				connectedTransport = message.data.transport ? transportName(message.data.transport) : '';
 				lastAppsResult = null;
+				executions = [];
+				protocolEvents = [];
+				renderExecutions();
+				renderProtocol();
 				document.getElementById('appsPanel').hidden = false;
 				updateConnectionUI(
 					true,
@@ -802,6 +1158,15 @@ onAny(message => {
 		case 'appsFindings':
 			renderAppsFindings(message.data);
 			break;
+		case 'executions':
+			executions = (message.data && message.data.executions) || [];
+			renderExecutions();
+			updateAppExecutionOptions();
+			break;
+		case 'protocolEvents':
+			protocolEvents = (message.data && message.data.events) || [];
+			renderProtocol();
+			break;
 		case 'toolsUpdated': {
 			const tools = (message.data && message.data.tools) || [];
 			connectedTools = tools;
@@ -834,10 +1199,20 @@ onAny(message => {
 			}
 
 			container.hidden = false;
-			setAppsSummary(`Rendered ${data.tool}`, 'ok');
+			setAppsSummary(
+				data.execution ? `Rendered with execution ${data.execution.id}` : 'Rendered without execution',
+				'ok',
+			);
+			const viewState = card && card.querySelector('.app-view-state');
+			if (viewState) {
+				viewState.textContent = data.execution
+					? 'Rendered · execution ' + data.execution.id
+					: 'Rendered · no execution context';
+			}
 			mountView(container, {
 				html: data.html,
 				csp: data.csp,
+				execution: data.execution,
 				args: data.args,
 				result: data.result,
 				onIssue: (kind, issue) => {
@@ -847,6 +1222,8 @@ onAny(message => {
 						setAppsSummary(`View CSP violation: ${(issue && issue.violatedDirective) || 'blocked resource'}`, 'fail');
 					} else if (kind === 'tool') {
 						setAppsSummary(`Tool call rejected: ${(issue && issue.message) || 'unknown'}`, 'fail');
+					} else if (kind === 'request') {
+						setAppsSummary(`Request rejected: ${(issue && issue.message) || 'unknown'}`, 'fail');
 					}
 				},
 			});
@@ -1043,7 +1420,14 @@ function showToolError(data) {
 }
 
 function submitToolPayload(data) {
-	lastToolPayload = data;
+	const payload = data.render !== undefined
+		? data
+		: {
+			...data,
+			render: document.getElementById('renderAfterRun').checked,
+			target: 'inline',
+		};
+	lastToolPayload = payload;
 	hideToolError();
 	executeStartedAt = performance.now();
 	const executeButton = document.getElementById('executeButton');
@@ -1059,7 +1443,7 @@ function submitToolPayload(data) {
 	responseContent.textContent = 'Waiting for the server…';
 	responseViewer.scrollIntoView({ block: 'nearest' });
 
-	send('executeTool', data);
+	send('executeTool', payload);
 }
 
 function retryTool() {
@@ -1069,7 +1453,7 @@ function retryTool() {
 	submitToolPayload(lastToolPayload);
 }
 
-function showToolModal(toolName, fields) {
+function showToolModal(toolName, fields, options = {}) {
 	const modal = document.getElementById('toolModal');
 	const modalTitle = document.getElementById('modalTitle');
 	const toolFields = document.getElementById('toolFields');
@@ -1091,6 +1475,13 @@ function showToolModal(toolName, fields) {
 	document.getElementById('copyButton').style.display = 'none';
 	document.getElementById('rawMode').checked = false;
 	document.getElementById('rawArgs').value = '';
+	const tool = connectedTools.find(candidate => candidate.name === toolName);
+	const info = toolUi(tool || { name: toolName });
+	const renderLabel = document.getElementById('renderAfterRunLabel');
+	const renderCheckbox = document.getElementById('renderAfterRun');
+	renderLabel.hidden = !info.uri;
+	renderCheckbox.disabled = !info.uri;
+	renderCheckbox.checked = Boolean(info.uri && options.renderAppUri);
 	lastToolPayload = null;
 	clearToolErrors();
 	hideToolError();
@@ -1254,6 +1645,8 @@ function applyPlatformChrome() {
 
 applyPlatformChrome();
 restoreState();
+renderExecutions();
+renderProtocol();
 _initialized = true;
 send('ready');
 ['command', 'scriptArgs', 'serverUrl'].forEach(id => {

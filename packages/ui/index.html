@@ -155,6 +155,20 @@
 			<div id="appsSectionFindings" class="apps-findings"></div>
 			<div id="appView" class="app-view" hidden></div>
 		</div>
+
+		<details id="executionsPanel" class="section-panel">
+			<summary>Executions <span id="executionCount" class="tool-count"></span></summary>
+			<div id="executionsList" class="executions-list"></div>
+		</details>
+
+		<details id="protocolPanel" class="section-panel">
+			<summary>Protocol <span id="protocolCount" class="tool-count"></span></summary>
+			<div class="protocol-toolbar">
+				<button type="button" class="secondary" id="protocolHierarchyButton" onclick="setProtocolView('hierarchical')">Hierarchy</button>
+				<button type="button" class="secondary" id="protocolRawButton" onclick="setProtocolView('raw')">Raw</button>
+			</div>
+			<div id="protocolList" class="protocol-list"></div>
+		</details>
 	</div>
 
 	<!-- Tool Execution Modal -->
@@ -168,6 +182,10 @@
 						<label class="tool-mode-label">
 							<input type="checkbox" id="rawMode" onchange="toggleRawMode()">
 							Raw JSON
+						</label>
+						<label class="tool-mode-label" id="renderAfterRunLabel" hidden>
+							<input type="checkbox" id="renderAfterRun">
+							Render app after run
 						</label>
 					</div>
 					<div id="toolErrors" class="tool-errors" role="alert" hidden></div>
