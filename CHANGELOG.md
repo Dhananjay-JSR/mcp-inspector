@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/[secure]/mcp-[secure]/compare/v1.0.0...v1.0.1) (2026-12-03)
+
+### Bug Fixes
+
+* render Apps with external resources ([#59](https://github.com/[secure]/mcp-[secure]/issues/59)) ([5f299b9](https://github.com/[secure]/mcp-[secure]/commit/5f299b9ce74918f9befddb5888df0967d1995401))
+
 ## [1.0.0](https://github.com/[secure]/mcp-[secure]/compare/v0.9.0...v1.0.0) (2026-12-02)
 
 ### ⚠ BREAKING CHANGES
