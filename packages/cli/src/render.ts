@@ -65,7 +65,7 @@ function uiUriOf(tool: Tool): string | undefined {
 }
 
 function cspOf(tool: Tool, content: Json): Json {
-  return (tool as Json)._meta?.ui?.csp ?? content._meta?.ui?.csp;
+  return content._meta?.ui?.csp ?? (tool as Json)._meta?.ui?.csp;
 }
 
 function visibilityOf(tool: Tool): string[] | undefined {

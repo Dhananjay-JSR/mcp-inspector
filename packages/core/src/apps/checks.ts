@@ -421,8 +421,20 @@ function externalOrigins(html: string): string[] {
   const cssUrls = /url\(\s*["']?([^"')]+)["']?\s*\)/gi;
 
   for (const match of [...html.matchAll(attributes), ...html.matchAll(cssUrls)]) {
+    const raw = match[1]?.trim();
+    if (!raw) {
+      continue;
+    }
+
+    // Relative assets stay on the App origin. Resolving them against a
+    // sentinel URL made every ./asset.js look like https://view.invalid.
+    const absolute = raw.startsWith("//") ? `https:${raw}` : raw;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(absolute)) {
+      continue;
+    }
+
     try {
-      const url = new URL(match[1], "https://view.invalid");
+      const url = new URL(absolute);
       if (url.protocol === "http:" || url.protocol === "https:") {
         origins.add(url.origin);
       }
@@ -439,18 +451,26 @@ function undeclaredOrigins(recording: Recording): Finding[] {
 
   for (const { tool, ui } of uiTools(recording)) {
     const read = readsFor(recording, ui.uri as string)[0];
-    const html = readContent(read)?.text;
+    const content = readContent(read);
+    const html = content?.text;
     if (typeof html !== "string") {
       continue;
     }
 
-    const csp = ui.csp ?? {};
+    // The spec puts the policy on the UI resource. Older servers put it on
+    // the tool, so use that only when the resource does not declare one.
+    const csp = asObject(content?._meta?.ui?.csp) ?? ui.csp ?? {};
     const declared = new Set<string>();
     for (const key of ["connectDomains", "resourceDomains", "frameDomains", "baseUriDomains"]) {
       const values = csp[key];
       if (Array.isArray(values)) {
         for (const value of values) {
-          declared.add(String(value));
+          const raw = String(value);
+          try {
+            declared.add(new URL(raw).origin);
+          } catch {
+            declared.add(raw);
+          }
         }
       }
     }

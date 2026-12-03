@@ -67,10 +67,11 @@ export async function run(): Promise<void> {
       tool: "roll_dice",
       uri: "ui://dice/view.html",
       html: "<!doctype html><html><body>fixture</body></html>",
-      csp: {},
+      csp: { resourceDomains: ["https://esm.sh"] },
       args: {},
       result: { content: [] },
     },
+    { resourceDomains: ["https://esm.sh"] },
     async () => {},
     () => {},
   );
@@ -79,6 +80,10 @@ export async function run(): Promise<void> {
     _panel: vscode.WebviewPanel;
   })._panel.webview.html;
   assert(!appHtml.includes("{{"), "app view template tokens were not replaced");
+  const appCsp =
+    appHtml.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)?.[1] ?? "";
+  const appSources = new Set(appCsp.split(/[\s;]+/));
+  assert(appSources.has("https://esm.sh"), "app view CSP did not include the declared origin");
   assert(appHtml.includes("dist/ui/app-view.js"), "app view script URI missing");
   assert(appHtml.includes("dist/ui/styles.css"), "app view stylesheet URI missing");
   appPanel.dispose();
