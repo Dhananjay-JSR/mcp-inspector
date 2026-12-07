@@ -146,7 +146,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "undici": "^6.29.1"
+    "undici": "^8.14.1"
   },
   "private": true,
   "workspaces": [
