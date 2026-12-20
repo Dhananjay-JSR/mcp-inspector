@@ -1,10 +1,10 @@
 import * as http from "node:http";
 import type { CancellationToken } from "../ports";
 import type { CallbackResult, OAuthCallback } from "./provider";
-import { SecretStorageOAuthProvider, supportsOAuth } from "./provider";
+import { SecretStorageOAuthProvider, legacyOAuthStorageKey, oauthStorageKey, supportsOAuth } from "./provider";
 
 export type { CallbackResult, OAuthCallback } from "./provider";
-export { SecretStorageOAuthProvider, supportsOAuth };
+export { SecretStorageOAuthProvider, supportsOAuth, oauthStorageKey, legacyOAuthStorageKey };
 
 const CALLBACK_PATH = "/callback";
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
