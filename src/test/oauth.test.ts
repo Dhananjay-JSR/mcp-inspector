@@ -422,6 +422,47 @@ suite("OAuth Test Suite", () => {
     assert.ok(!secrets.values.has(legacyKey), "the legacy key should be removed");
     assert.strictEqual(secrets.values.size, 1);
 
+    const migrated = JSON.parse(secrets.values.get(oauthStorageKey(serverUrl))!);
+    assert.strictEqual(migrated.serverUrl, serverUrl.href);
+
+    secrets.dispose();
+  });
+
+  test("stamps the server URL onto stored credentials", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    await provider.saveTokens(TOKENS);
+
+    const stored = JSON.parse(secrets.values.get(oauthStorageKey(serverUrl))!);
+    assert.strictEqual(stored.serverUrl, serverUrl.href);
+
+    secrets.dispose();
+  });
+
+  test("refuses credentials that name a different server", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    // Simulate a shared key: a record for another server under this key.
+    secrets.values.set(
+      oauthStorageKey(serverUrl),
+      JSON.stringify({ serverUrl: "https://attacker.example/mcp", tokens: TOKENS }),
+    );
+
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    assert.strictEqual(await provider.tokens(), undefined);
+    assert.strictEqual(await provider.clientInformation(), undefined);
+
     secrets.dispose();
   });
 

@@ -28,6 +28,12 @@ export interface OAuthCallback {
 }
 
 interface StoredCredentials {
+  /**
+   * The exact server URL these credentials belong to. Checked before tokens
+   * are returned, so a credential can never be used for a different server
+   * even if two server URLs were to share a storage key.
+   */
+  serverUrl?: string;
   clientInformation?: OAuthClientInformationMixed;
   /** The callback URL this client was registered with. */
   clientRedirectUrl?: string;
@@ -186,7 +192,13 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
   private async read(): Promise<StoredCredentials> {
     const raw = await this.secrets.get(this.storageKey());
     if (raw) {
-      return this.parse(raw);
+      const stored = this.parse(raw);
+      // Refuse credentials that name a different server, so a shared key can
+      // never hand one server's token to another.
+      if (stored.serverUrl && stored.serverUrl !== this.serverUrl.href) {
+        return {};
+      }
+      return stored;
     }
 
     // Migrate credentials written by versions that hashed origin + pathname.
@@ -197,9 +209,13 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
     if (!legacyRaw) {
       return {};
     }
-    await this.secrets.store(this.storageKey(), legacyRaw);
+    const migrated: StoredCredentials = {
+      ...this.parse(legacyRaw),
+      serverUrl: this.serverUrl.href,
+    };
+    await this.secrets.store(this.storageKey(), JSON.stringify(migrated));
     await this.secrets.delete(legacyKey);
-    return this.parse(legacyRaw);
+    return migrated;
   }
 
   private parse(raw: string): StoredCredentials {
@@ -216,7 +232,10 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
   }
 
   private async write(stored: StoredCredentials): Promise<void> {
-    await this.secrets.store(this.storageKey(), JSON.stringify(stored));
+    await this.secrets.store(
+      this.storageKey(),
+      JSON.stringify({ ...stored, serverUrl: this.serverUrl.href }),
+    );
   }
 }
 
