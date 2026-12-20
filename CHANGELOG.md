@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/[secure]/mcp-[secure]/compare/v1.0.1...v1.0.2) (2026-12-20)
+
+### Bug Fixes
+
+* scope OAuth credentials by the full server URL ([#65](https://github.com/[secure]/mcp-[secure]/issues/65)) ([f987042](https://github.com/[secure]/mcp-[secure]/commit/f987042ba66a7b905f217b1583f2cf335833720e))
+
 ## [1.0.1](https://github.com/[secure]/mcp-[secure]/compare/v1.0.0...v1.0.1) (2026-12-03)
 
 ### Bug Fixes
