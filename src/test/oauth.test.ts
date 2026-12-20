@@ -5,6 +5,8 @@ import type { OAuthTokens } from "@modelcontextprotocol/client";
 import {
   OAuthCallbackServer,
   SecretStorageOAuthProvider,
+  legacyOAuthStorageKey,
+  oauthStorageKey,
   supportsOAuth,
 } from "@dhananjay-jsr/mcp-inspector-core/transport";
 import { WebOAuthCallback, withUsableCallbackRoute } from "../auth/oauth.web";
@@ -347,6 +349,137 @@ suite("OAuth Test Suite", () => {
     assert.strictEqual((await first.tokens())?.access_token, "access-token");
     assert.strictEqual((await second.tokens())?.access_token, "other-token");
     assert.strictEqual(secrets.values.size, 2);
+
+    secrets.dispose();
+  });
+
+  test("the storage key is the full URL, including the query", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp?tenant=a");
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    await provider.saveTokens(TOKENS);
+
+    const key = oauthStorageKey(serverUrl);
+    assert.strictEqual(key, "mcp-inspector.oauth.https://mcp.example.com/mcp?tenant=a");
+    assert.ok(secrets.values.has(key), [...secrets.values.keys()].join(", "));
+
+    secrets.dispose();
+  });
+
+  test("provider scopes credentials by query parameter", async () => {
+    const secrets = new FakeSecretStorage();
+    const tenantA = new SecretStorageOAuthProvider(
+      secrets,
+      new URL("https://mcp.example.com/mcp?tenant=a"),
+      new OAuthCallbackServer(),
+    );
+    const tenantB = new SecretStorageOAuthProvider(
+      secrets,
+      new URL("https://mcp.example.com/mcp?tenant=b"),
+      new OAuthCallbackServer(),
+    );
+
+    await tenantA.saveTokens(TOKENS);
+    assert.strictEqual(await tenantB.tokens(), undefined);
+
+    const otherTokens: OAuthTokens = { ...TOKENS, access_token: "tenant-b-token" };
+    await tenantB.saveTokens(otherTokens);
+
+    assert.strictEqual((await tenantA.tokens())?.access_token, "access-token");
+    assert.strictEqual((await tenantB.tokens())?.access_token, "tenant-b-token");
+    assert.strictEqual(secrets.values.size, 2);
+
+    secrets.dispose();
+  });
+
+  test("provider migrates credentials from the legacy hashed key", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    const legacyKey = legacyOAuthStorageKey(serverUrl);
+    secrets.values.set(
+      legacyKey,
+      JSON.stringify({ tokens: TOKENS, codeVerifier: "verifier-legacy" }),
+    );
+
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    assert.deepStrictEqual(await provider.tokens(), TOKENS);
+    assert.strictEqual(await provider.codeVerifier(), "verifier-legacy");
+
+    assert.ok(
+      secrets.values.has(oauthStorageKey(serverUrl)),
+      "the migrated entry should live under the full-URL key",
+    );
+    assert.ok(!secrets.values.has(legacyKey), "the legacy key should be removed");
+    assert.strictEqual(secrets.values.size, 1);
+
+    const migrated = JSON.parse(secrets.values.get(oauthStorageKey(serverUrl))!);
+    assert.strictEqual(migrated.serverUrl, serverUrl.href);
+
+    secrets.dispose();
+  });
+
+  test("stamps the server URL onto stored credentials", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    await provider.saveTokens(TOKENS);
+
+    const stored = JSON.parse(secrets.values.get(oauthStorageKey(serverUrl))!);
+    assert.strictEqual(stored.serverUrl, serverUrl.href);
+
+    secrets.dispose();
+  });
+
+  test("refuses credentials that name a different server", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    // Simulate a shared key: a record for another server under this key.
+    secrets.values.set(
+      oauthStorageKey(serverUrl),
+      JSON.stringify({ serverUrl: "https://attacker.example/mcp", tokens: TOKENS }),
+    );
+
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    assert.strictEqual(await provider.tokens(), undefined);
+    assert.strictEqual(await provider.clientInformation(), undefined);
+
+    secrets.dispose();
+  });
+
+  test("invalidateCredentials removes the legacy key too", async () => {
+    const secrets = new FakeSecretStorage();
+    const serverUrl = new URL("https://mcp.example.com/mcp");
+    secrets.values.set(legacyOAuthStorageKey(serverUrl), JSON.stringify({ tokens: TOKENS }));
+
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      serverUrl,
+      new OAuthCallbackServer(),
+    );
+
+    await provider.invalidateCredentials("all");
+
+    assert.strictEqual(secrets.values.size, 0);
 
     secrets.dispose();
   });

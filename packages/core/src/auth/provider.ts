@@ -28,6 +28,12 @@ export interface OAuthCallback {
 }
 
 interface StoredCredentials {
+  /**
+   * The exact server URL these credentials belong to. Checked before tokens
+   * are returned, so a credential can never be used for a different server
+   * even if two server URLs were to share a storage key.
+   */
+  serverUrl?: string;
   clientInformation?: OAuthClientInformationMixed;
   /** The callback URL this client was registered with. */
   clientRedirectUrl?: string;
@@ -55,10 +61,12 @@ function randomHex(byteLength: number): string {
 }
 
 /**
- * A stable key per server origin and path. FNV-1a is used so the web bundle
- * never needs `node:crypto`; this only scopes storage, it is not a secret.
+ * The storage key used before the full URL was adopted. FNV-1a over the
+ * server origin and path (no query), so the web bundle never needed
+ * `node:crypto`. Kept only so existing credentials can migrate; it is not a
+ * secret and never protects the tokens.
  */
-function storageKey(serverUrl: URL): string {
+export function legacyOAuthStorageKey(serverUrl: URL): string {
   const input = `${serverUrl.origin}${serverUrl.pathname}`;
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -69,10 +77,20 @@ function storageKey(serverUrl: URL): string {
 }
 
 /**
+ * A stable key per full server URL: origin, path, and query. The query is
+ * included so servers scoped by query parameter (for example `?tenant=a`)
+ * do not share credentials. SecretStorage keys are arbitrary strings, so the
+ * URL's `/`, `?`, `&`, and `=` characters are stored as-is.
+ */
+export function oauthStorageKey(serverUrl: URL): string {
+  return `mcp-inspector.oauth.${serverUrl.href}`;
+}
+
+/**
  * Stores client registration, tokens, and the PKCE verifier in SecretStorage,
- * scoped to the MCP server origin and path. Nothing is written to workspace
- * files or webview state. Works on desktop and in VS Code for the Web, where
- * SecretStorage uses the browser's encrypted storage.
+ * scoped to the full server URL (origin, path, and query). Nothing is written
+ * to workspace files or webview state. Works on desktop and in VS Code for the
+ * Web, where SecretStorage uses the browser's encrypted storage.
  */
 export class SecretStorageOAuthProvider implements OAuthClientProvider {
   private expectedState: string | undefined;
@@ -152,6 +170,7 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
   ): Promise<void> {
     if (scope === "all") {
       await this.secrets.delete(this.storageKey());
+      await this.secrets.delete(legacyOAuthStorageKey(this.serverUrl));
       return;
     }
     const stored = await this.read();
@@ -167,14 +186,39 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
   }
 
   private storageKey(): string {
-    return storageKey(this.serverUrl);
+    return oauthStorageKey(this.serverUrl);
   }
 
   private async read(): Promise<StoredCredentials> {
     const raw = await this.secrets.get(this.storageKey());
-    if (!raw) {
+    if (raw) {
+      const stored = this.parse(raw);
+      // Refuse credentials that name a different server, so a shared key can
+      // never hand one server's token to another.
+      if (stored.serverUrl && stored.serverUrl !== this.serverUrl.href) {
+        return {};
+      }
+      return stored;
+    }
+
+    // Migrate credentials written by versions that hashed origin + pathname.
+    // The first read moves the entry to the full-URL key and removes the old
+    // one, so both the desktop and web providers upgrade in place.
+    const legacyKey = legacyOAuthStorageKey(this.serverUrl);
+    const legacyRaw = await this.secrets.get(legacyKey);
+    if (!legacyRaw) {
       return {};
     }
+    const migrated: StoredCredentials = {
+      ...this.parse(legacyRaw),
+      serverUrl: this.serverUrl.href,
+    };
+    await this.secrets.store(this.storageKey(), JSON.stringify(migrated));
+    await this.secrets.delete(legacyKey);
+    return migrated;
+  }
+
+  private parse(raw: string): StoredCredentials {
     try {
       return JSON.parse(raw) as StoredCredentials;
     } catch {
@@ -188,7 +232,10 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
   }
 
   private async write(stored: StoredCredentials): Promise<void> {
-    await this.secrets.store(this.storageKey(), JSON.stringify(stored));
+    await this.secrets.store(
+      this.storageKey(),
+      JSON.stringify({ ...stored, serverUrl: this.serverUrl.href }),
+    );
   }
 }
 
