@@ -156,6 +156,18 @@ suite('Error hints', () => {
 		assert.strictEqual(describeError(error, null).details, '404 Not Found');
 	});
 
+	test('classifies a TLS failure hidden in the fetch cause chain', () => {
+		const cause = Object.assign(
+			new Error('unable to verify the first certificate'),
+			{ code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' },
+		);
+		const error = new TypeError('fetch failed', { cause });
+		const failure = describeError(error, new URL('https://example.com/mcp'));
+
+		assert.strictEqual(failure.kind, 'tls');
+		assert.match(failure.details, /unable to verify the first certificate/);
+	});
+
 	test('recognises the SDK OAuth discovery failures', () => {
 		assert.strictEqual(
 			isOAuthDiscoveryFailure(
