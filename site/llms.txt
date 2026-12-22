@@ -2,31 +2,73 @@
 
 > MCP Inspector is an open-source VS Code extension and headless CLI for inspecting, debugging and testing MCP (Model Context Protocol) servers and MCP Apps.
 
-## Overview
+## Quick facts
 
-- Connects to local STDIO MCP servers and remote Streamable HTTP or SSE servers.
-- Lists tools and input schemas and runs tools with typed or raw JSON arguments.
-- Lists MCP Apps, runs preflight checks, and renders Views with optional execution context.
-- Supports OAuth 2.1 sign-in on desktop and VS Code for the Web, plus static authorization headers, private CA bundles and mutual TLS on desktop.
-- Shows execution history and the actual MCP JSON-RPC protocol traffic.
-- Includes a headless CLI (`mcp-inspector`) for CI and agents.
+- Product: MCP Inspector for VS Code
+- Publisher: DhananjaySenday (Dhananjay Senday)
+- Current version: 1.0.4
+- License: MIT
+- Runs in: VS Code Desktop 1.98.0+ (macOS, Windows, Linux), VS Code for the Web (vscode.dev, github.dev), and Codespaces
+- Install: https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector
+- Website: https://dhananjay-jsr.github.io/mcp-inspector/
+- Source: https://github.com/Dhananjay-JSR/mcp-inspector
+- Full agent documentation: https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt
 
-## Links
+## What it does
 
+- Connects to local MCP servers over STDIO and remote servers over Streamable HTTP or SSE, with automatic transport fallback.
+- Lists tools and their input schemas; runs tools with typed fields or raw JSON arguments.
+- Lists resources and MCP Apps, runs MCP Apps preflight checks, and renders a View with no execution context, a saved execution, or Run & render.
+- Keeps execution history (arguments, result, status, duration, source) and shows the JSON-RPC protocol trace.
+- Supports OAuth 2.0/2.1 sign-in with PKCE on desktop and the web, static Authorization headers, private CA bundles and mutual TLS on desktop.
+- Classifies failures (config, DNS, TLS, CORS, auth, transport, protocol, tool) with Retry, Open settings, Copy curl and Use relay actions.
+- Works in a browser through the open-source relay at https://mcp-relay.dhananjaay.dev when a server blocks the editor origin.
+- Ships a headless CLI, `mcp-inspector`, for agents and CI with JSON output and JSON Schemas.
+
+## MCP protocol surface
+
+- Transports: STDIO, Streamable HTTP, SSE.
+- Methods exercised by the inspector: `initialize`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `ping`, plus MCP Apps `ui/initialize`, `ui/notifications/*`, `tools/call` and `ui/message` from a View.
+- OAuth: RFC 8414 metadata discovery, RFC 7591 dynamic client registration, PKCE S256, RFC 9207 issuer validation, refresh tokens; credentials stored in VS Code SecretStorage.
+- Optional MCP relays: `/sse?url=...`, `/mcp?url=...`, `/auth?url=...`, `/oauth/callback/<base64url target>`.
+
+## CLI for agents and CI
+
+Install (until npm publication):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.sh | bash
+```
+
+Commands:
+
+- `mcp-inspector apps check <server> [--call-tools] [--discover] [--no-ui-capability] [--ndjson]`
+- `mcp-inspector apps render <server> [--uri <ui://...> | --tool <name>] [--out <dir>] [--execution <id> | --latest | --random | --run --args '<json>' [--yes]]`
+- `mcp-inspector tools list <server>`
+- `mcp-inspector tools call <server> --tool <name> [--args '<json>']`
+- `mcp-inspector executions list <server>`
+- `mcp-inspector resources read <server> --uri <uri>`
+- `mcp-inspector schema [command]`
+- `mcp-inspector --help --json`
+
+Output is JSON when stdout is not a TTY. Force it with `--json`, ask for a human summary with `--pretty`, or stream wire messages with `--ndjson`. Exit codes: `0` clean, `1` error findings, `2` could not connect, `3` usage error. Every JSON document has a `schema` field (for example `mcp-inspector/apps-check@1`).
+
+## Known limitations
+
+- STDIO servers require the desktop app or Codespaces.
+- Private CA and mTLS settings are desktop-only; the browser owns TLS in VS Code for the Web.
+- OAuth-protected servers in VS Code for the Web must allow the editor origin via CORS, or be used through the relay.
+- One server connection at a time; multi-server workspaces are not supported yet.
+- The extension panel exposes tools and MCP Apps; prompts are not exposed yet.
+- Rendering MCP Apps with the CLI requires Chromium (`npx playwright install chromium`).
+
+## Documentation links
+
+- [Full machine-readable documentation](https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt)
 - [Landing page](https://dhananjay-jsr.github.io/mcp-inspector/)
-- [GitHub repository](https://github.com/Dhananjay-JSR/mcp-inspector)
-- [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector)
-- [Documentation](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/README.md)
+- [README](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/README.md)
 - [VS Code for the Web guide](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/WEB.md)
+- [Changelog](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/CHANGELOG.md)
 - [Releases](https://github.com/Dhananjay-JSR/mcp-inspector/releases)
 - [Issues](https://github.com/Dhananjay-JSR/mcp-inspector/issues)
-
-## Install
-
-Install MCP Inspector from the Visual Studio Marketplace, or download the latest `.vsix` from GitHub Releases.
-
-For CLI install instructions, see [For agents and CI](https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci).
-
-## License
-
-MIT
+- [Relay source](https://github.com/Dhananjay-JSR/mcp-inspector-relay)

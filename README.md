@@ -18,6 +18,12 @@ servers without leaving Visual Studio Code. MCP Inspector connects to a server,
 lists the tools it exposes, and lets you run them with your own arguments — no
 separate inspector process required.
 
+**[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector)** ·
+[Website](https://dhananjay-jsr.github.io/mcp-inspector/) ·
+[Headless CLI](#for-agents-and-ci)
+
+![MCP Inspector — Every request, visible inside your editor](https://github.com/Dhananjay-JSR/mcp-inspector/raw/HEAD/site/assets/og.png)
+
 ## Features
 
 - Connect to a local server over **STDIO**, or to a remote URL with automatic **Streamable HTTP → SSE** detection
@@ -31,6 +37,21 @@ separate inspector process required.
 - Diagnose failures with classified error cards — endpoint/command, DNS, TLS, CORS, auth, network, protocol, or tool — with **Retry**, **Open settings**, **Copy curl**, and **Use relay** where they apply
 - Launch from the activity-bar view or the Command Palette, and inspect in a full panel
 - Run in the desktop app and in VS Code for the Web, with a relay fallback when a server blocks the browser origin
+
+## MCP Inspector for VS Code vs. standalone MCP Inspector
+
+The standalone [MCP Inspector](https://github.com/modelcontextprotocol/inspector)
+is a separate browser/CLI tool for quick protocol probes. This extension keeps
+the inspector inside your editor and adds MCP Apps, history, TLS and CI support.
+
+| | This extension | Standalone MCP Inspector |
+| --- | --- | --- |
+| Where it runs | VS Code panel on desktop and in `vscode.dev` | Separate browser or CLI process |
+| MCP Apps preflight and in-editor rendering | Yes | — |
+| Execution history and protocol drawer | Yes | — |
+| Private CA and mutual TLS pickers | Yes (desktop) | — |
+| Built-in CORS/OAuth relay for VS Code for the Web | Yes | — |
+| Headless CLI for CI and agents (`mcp-inspector`) | Yes | Separate tooling |
 
 ## For agents and CI
 
@@ -84,6 +105,9 @@ mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
   JSON schema, and `--help --json` describes the commands for an agent.
 - Headers: `--header 'Authorization: Bearer …'`, or
   `MCP_INSPECTOR_HEADER_AUTHORIZATION=…` in the environment.
+- Agent-readable docs: [llms.txt](https://dhananjay-jsr.github.io/mcp-inspector/llms.txt)
+  (quick summary) and [llms-full.txt](https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt)
+  (commands, JSON schemas, protocol surface and limitations).
 
 ## Installation
 
@@ -203,6 +227,36 @@ too; STDIO requires the desktop app or Codespaces.
 If a server does not allow the browser origin, the inspector offers the
 open-source relay at `https://mcp-relay.dhananjaay.dev`. See [WEB.md](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/WEB.md) for
 CORS requirements, relay usage, localhost notes, and troubleshooting.
+
+## FAQ
+
+### What is MCP Inspector?
+
+MCP Inspector is a Visual Studio Code extension and CLI for inspecting Model Context Protocol (MCP) servers. It connects to a server, lists its tools and MCP Apps, runs tools with your own arguments, and shows the MCP protocol messages exchanged.
+
+### How do I debug an MCP server in VS Code?
+
+Install MCP Inspector from the VS Code Marketplace, open the MCP Inspector panel, choose **Local (STDIO)** or **Remote (URL)**, connect, then run tools and open the protocol drawer. Connection errors such as CORS, auth, DNS and TLS are classified in the panel.
+
+### How is this different from the standalone MCP Inspector?
+
+This inspector runs inside VS Code and `vscode.dev`, so you stay in your editor. It adds MCP Apps checks and in-editor rendering, execution history, classified error cards, static headers, private CA/mTLS support, a web relay, and a headless CLI for CI and agents.
+
+### Does MCP Inspector work in VS Code for the Web?
+
+Yes. It runs in `vscode.dev` and `github.dev` for remote servers over Streamable HTTP and SSE, including OAuth-protected servers. STDIO is only available on desktop or in Codespaces.
+
+### How do I test or render MCP Apps?
+
+Tools that declare a UI resource get an MCP App badge. The MCP Apps section checks the App metadata and can render a View with no execution context, with a saved execution, or after running the tool with **Run & render**.
+
+### Does it support OAuth-protected MCP servers?
+
+Yes. When a server answers `401` and advertises OAuth metadata, MCP Inspector discovers the authorization server, registers a client with PKCE, opens the sign-in page and retries with the token. It also supports static `Authorization` headers.
+
+### Is MCP Inspector free and open source?
+
+Yes. The extension and CLI are MIT-licensed open source. Source code and issues are on [GitHub](https://github.com/Dhananjay-JSR/mcp-inspector).
 
 ## Contributing
 

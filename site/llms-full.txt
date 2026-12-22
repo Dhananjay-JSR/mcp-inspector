@@ -1,0 +1,266 @@
+# MCP Inspector — full agent documentation
+
+> MCP Inspector is an open-source VS Code extension and headless CLI for inspecting, debugging and testing MCP (Model Context Protocol) servers and MCP Apps. This file is a plain-text, agent-readable summary of the product, commands, data formats and limitations.
+
+Canonical URLs:
+
+- Website: https://dhananjay-jsr.github.io/mcp-inspector/
+- Source: https://github.com/Dhananjay-JSR/mcp-inspector
+- Marketplace: https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector
+- Short agent summary: https://dhananjay-jsr.github.io/mcp-inspector/llms.txt
+
+## Product summary
+
+- Name: MCP Inspector for VS Code
+- Publisher: DhananjaySenday (`DhananjaySenday.mcp--inspector`)
+- License: MIT
+- Extension engine: VS Code 1.98.0 or newer
+- Surfaces: VS Code Desktop (STDIO and remote servers), VS Code for the Web / github.dev / Codespaces (remote servers), headless CLI (`mcp-inspector`)
+- Primary user jobs: inspect an MCP server, list and run tools, inspect and render MCP Apps, debug OAuth/TLS/CORS/protocol failures, check MCP Apps in CI, drive the server from an agent.
+
+## Installation
+
+VS Code extension:
+
+1. Open https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector or install from the Extensions view.
+2. Or download the latest `.vsix` from https://github.com/Dhananjay-JSR/mcp-inspector/releases and run `code --install-extension mcp-inspector-<version>.vsix`.
+
+CLI (macOS/Linux):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Dhananjay-JSR/mcp-inspector/main/scripts/install-cli.ps1 | iex
+```
+
+The installer keeps a checkout in `~/.mcp-inspector/src`, builds the CLI and installs `mcp-inspector` into `~/.local/bin` (macOS/Linux) or `%USERPROFILE%\.mcp-inspector\bin` (Windows). Environment overrides: `MCP_INSPECTOR_HOME`, `MCP_INSPECTOR_BIN_DIR`, `MCP_INSPECTOR_REF`.
+
+## Server specification format
+
+CLI commands accept a `<server>` positional:
+
+- STDIO: `stdio:"node ./server.mjs"` or `stdio:"npx -y @scope/server"`
+- HTTP/SSE: `https://example.com/mcp` or `http://localhost:3000/mcp`
+
+Headers:
+
+- Repeatable flag: `--header "Authorization: Bearer ..."`
+- Environment: `MCP_INSPECTOR_HEADER_<NAME>` (underscores become hyphens; for example `MCP_INSPECTOR_HEADER_AUTHORIZATION`).
+
+Transport selection:
+
+- `http(s)` URLs try Streamable HTTP first, then SSE.
+- URLs whose path ends in `/sse` try SSE first.
+- STDIO uses a local child process and is desktop/CLI only; not available in the browser extension host.
+
+## Inspector extension
+
+Open the MCP Inspector panel from the activity bar or run the Command Palette command `mcp--inspector.createNewRequest`.
+
+Connection workflow:
+
+1. Choose **Local (STDIO)** and pick/type a command and arguments, or choose **Remote (URL)**.
+2. Choose **Automatic (OAuth 2.0 sign-in)** or **Static header / token**.
+3. Desktop remote connections can set optional TLS files: CA bundle (`mcp--inspector.tls.caFile`), client certificate (`mcp--inspector.tls.clientCertFile`) and private key (`mcp--inspector.tls.clientKeyFile`).
+4. Connect. The status line names the transport that worked.
+
+Panel contents:
+
+- **Tools**: every tool with its schema; **Run** opens typed fields or raw JSON. Results include text, structured content and isError status.
+- **MCP Apps**: one card per `ui://` resource. Cards list linked tools and allow **Render here**, **Open beside**, **Run & render**, and reuse of a saved execution as initial context.
+- **Executions**: history of arguments, result, status, duration and source (`manual`, `view`, `run-and-render`).
+- **Protocol**: paired request/response timeline grouped by lifecycle (App initialization, tool execution, resource loading, Skill loading, server messages) or raw chronological messages.
+- **Error cards**: classify failures as config, DNS, TLS, CORS, auth, transport, protocol or tool and offer Retry, Open settings, Copy curl and Use relay where applicable.
+
+MCP JSON-RPC methods the extension uses:
+
+- `initialize`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `ping`
+- App side: `ui/initialize`, `ui/notifications/initialized`, `ui/notifications/tool-input`, `ui/notifications/tool-result`, `ui/notifications/size-changed`, `ui/message`, `ui/update-model-context`
+
+## OAuth, TLS and CORS
+
+OAuth:
+
+- Handles a server `401` with protected-resource metadata, authorization-server metadata, dynamic client registration, PKCE S256, authorization code exchange and refresh tokens.
+- Validates RFC 9207 authorization-response `iss` values and persists OAuth discovery state across the redirect.
+- Stores client registration, PKCE verifier, discovery state and tokens in VS Code SecretStorage, scoped to the server URL (origin, path and query).
+- The browser extension requires CORS on OAuth metadata, registration and token endpoints. The relay (`https://mcp-relay.dhananjaay.dev`) proxies transport and OAuth endpoints when direct browser access is blocked.
+- The relay sees OAuth codes, PKCE verifiers and token responses while proxying; it does not store or log them.
+
+TLS:
+
+- Desktop only. A configured CA bundle widens trust; server verification is never disabled.
+- Client certificate and key must be set together.
+- Browser/web extension cannot supply a CA file or client certificate.
+
+VS Code for the Web:
+
+- Works in `vscode.dev`, `github.dev`, `insiders.vscode.dev` and Codespaces.
+- Requires CORS on the server for direct connections. If blocked, the extension offers the relay.
+- STDIO, private CA files and mTLS are not available in the browser.
+
+## CLI commands and JSON schemas
+
+All commands are run as `mcp-inspector <group> <action> <server> [flags]`.
+
+Common flags:
+
+- `--json`: force JSON output
+- `--pretty`: human-readable output
+- `--ndjson`: stream protocol events as newline-delimited JSON
+- `--header "Name: value"` (repeatable)
+- `--discover`: enable protocol discovery / modern negotiation for `apps check`
+
+### `mcp-inspector apps check`
+
+Usage: `mcp-inspector apps check <server> [--call-tools] [--discover] [--no-ui-capability] [--ndjson]`
+
+Runs MCP Apps preflight checks `APP001`–`APP015`. By default it compares both UI-capability handshakes (with and without `io.modelcontextprotocol/ui`). `--call-tools` also exercises `tools/call` so result checks run.
+
+JSON schema name: `mcp-inspector/apps-check@1`
+
+Shape:
+
+```json
+{
+  "schema": "mcp-inspector/apps-check@1",
+  "server": { "name": "dice-demo", "version": "1.0.0", "protocolVersion": "2025-11-25" },
+  "verdict": { "ok": true, "summary": "all checks passed" },
+  "findings": []
+}
+```
+
+Each finding has `id`, `severity` (`error|warning|info`), `title`, `detail`, `evidence`, `fix`, and optional `spec`, `tool`, `resourceUri`.
+
+### `mcp-inspector apps render`
+
+Usage: `mcp-inspector apps render <server> [--uri <ui://...> | --tool <name>] [--out <dir>] [--execution <id> | --latest | --random | --run --args '<json>' [--yes]]`
+
+Mounts an MCP App View in headless Chromium. By default it mounts with no tool execution; rendering never repeats a saved execution. Requires Chromium (`npx playwright install chromium`).
+
+JSON schema name: `mcp-inspector/apps-render@1`
+
+Shape:
+
+```json
+{
+  "schema": "mcp-inspector/apps-render@1",
+  "server": {},
+  "verdict": { "ok": true, "summary": "..." },
+  "findings": [],
+  "height": 220,
+  "execution": null,
+  "files": {
+    "screenshot": "/path/screenshot.png",
+    "timeline": "/path/timeline.ndjson",
+    "findings": "/path/findings.json"
+  }
+}
+```
+
+### `mcp-inspector tools list`
+
+Usage: `mcp-inspector tools list <server>`
+
+JSON schema name: `mcp-inspector/tools-list@1`
+
+```json
+{
+  "schema": "mcp-inspector/tools-list@1",
+  "server": {},
+  "tools": []
+}
+```
+
+### `mcp-inspector tools call`
+
+Usage: `mcp-inspector tools call <server> --tool <name> [--args '<json>']`
+
+Calls a tool, prints its result and saves the execution. History defaults to `~/.mcp-inspector/executions.json`; override with `MCP_INSPECTOR_HISTORY`.
+
+JSON schema name: `mcp-inspector/tools-call@1`
+
+```json
+{
+  "schema": "mcp-inspector/tools-call@1",
+  "tool": "<name>",
+  "result": {},
+  "executionId": "<id>",
+  "execution": {}
+}
+```
+
+### `mcp-inspector executions list`
+
+Usage: `mcp-inspector executions list <server>`
+
+JSON schema name: `mcp-inspector/executions@1`
+
+### `mcp-inspector resources read`
+
+Usage: `mcp-inspector resources read <server> --uri <uri>`
+
+JSON schema name: `mcp-inspector/resources-read@1`
+
+### `mcp-inspector schema` and help
+
+- `mcp-inspector schema` prints all command schemas.
+- `mcp-inspector schema apps check` prints one command schema.
+- `mcp-inspector --help --json` describes commands and flags for an agent.
+
+Exit codes:
+
+- `0`: clean
+- `1`: error findings
+- `2`: could not connect
+- `3`: usage error
+
+## Relay endpoints
+
+Relay base: `https://mcp-relay.dhananjaay.dev` (source: https://github.com/Dhananjay-JSR/mcp-inspector-relay)
+
+- Streamable HTTP: `https://mcp-relay.dhananjaay.dev/mcp?url=<urlencoded upstream URL>`
+- SSE: `https://mcp-relay.dhananjaay.dev/sse?url=<urlencoded upstream URL>`
+- SSE message: `https://mcp-relay.dhananjaay.dev/message?url=<urlencoded upstream URL>`
+- OAuth proxy: `https://mcp-relay.dhananjaay.dev/auth?url=<urlencoded OAuth endpoint URL>`
+- OAuth callback: `https://mcp-relay.dhananjaay.dev/oauth/callback/<base64url VS Code URI>`
+- Health: `https://mcp-relay.dhananjaay.dev/healthz`
+
+Relay requests require an allowed browser `Origin` header (`https://vscode.dev`, `https://insiders.vscode.dev`, `https://github.dev`, `https://insiders.github.dev`, and VS Code webview CDN origins). The relay forwards only allowlisted headers and rejects redirects and private upstream hosts.
+
+## FAQ
+
+**What is MCP Inspector?**
+A VS Code extension and CLI for inspecting Model Context Protocol servers: connects, lists tools and MCP Apps, runs tools, and shows protocol messages.
+
+**How do I debug an MCP server in VS Code?**
+Install the extension, open the MCP Inspector panel, choose Local (STDIO) or Remote (URL), connect, run tools and open the protocol drawer.
+
+**How is this different from the standalone MCP Inspector?**
+It lives inside VS Code and vscode.dev and adds MCP Apps checks/rendering, execution history, classified error cards, static headers, private CA/mTLS support, a web relay, and a headless CLI for CI and agents.
+
+**Does it work in VS Code for the Web?**
+Yes, for remote servers over Streamable HTTP/SSE, including OAuth, static headers and the relay. STDIO and desktop TLS settings require the desktop app or Codespaces.
+
+**How do I test or render MCP Apps?**
+Tools with a `ui://` declaration get an MCP App badge. The MCP Apps section runs preflight checks and renders a View without execution, with a saved execution, or after Run & render.
+
+**Does it support OAuth?**
+Yes: OAuth discovery, DCR, PKCE, refresh tokens and RFC 9207 issuer validation; tokens live in SecretStorage. Static bearer headers are also supported.
+
+**Is it free?**
+Yes, MIT open source: https://github.com/Dhananjay-JSR/mcp-inspector
+
+## Known limitations
+
+- STDIO requires desktop or Codespaces.
+- Private CA files and mTLS client certificates are desktop-only.
+- OAuth-protected web servers must allow the editor origin via CORS or use the relay.
+- One server connection at a time; multi-server workspaces are not supported yet.
+- Prompts are not exposed in the extension panel yet.
+- Headless App rendering requires Chromium.
+- CLI package is not yet published to npm; install from GitHub.

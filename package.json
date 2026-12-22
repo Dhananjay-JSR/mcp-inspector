@@ -3,13 +3,21 @@
   "displayName": "MCP Inspector",
   "publisher": "DhananjaySenday",
   "icon": "resources/icon-black.png",
-  "description": "Easily inspect and interact with MCP servers directly from Visual Studio Code—no need to download external inspectors. This extension provides seamless integration for monitoring and debugging MCP protocols within your development environment",
+  "description": "Debug and test MCP (Model Context Protocol) servers and MCP Apps in VS Code — STDIO, Streamable HTTP/SSE, OAuth, mTLS, and VS Code for the Web.",
   "version": "1.0.4",
   "license": "MIT",
   "packageManager": "yarn@1.22.22",
+  "homepage": "https://dhananjay-jsr.github.io/mcp-inspector/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Dhananjay-JSR/mcp-inspector"
+  },
+  "bugs": {
+    "url": "https://github.com/Dhananjay-JSR/mcp-inspector/issues"
+  },
+  "galleryBanner": {
+    "color": "#f5f8fa",
+    "theme": "light"
   },
   "author": {
     "email": "hello@dhananjaay.dev",
@@ -40,7 +48,16 @@
     "oauth",
     "sse",
     "streamable http",
-    "remote server"
+    "remote server",
+    "mcp debugger",
+    "mcp testing",
+    "mcp apps",
+    "mcp skills",
+    "vscode mcp",
+    "mcp inspector vscode",
+    "claude mcp",
+    "ai agent tools",
+    "context protocol"
   ],
   "activationEvents": [],
   "main": "./out/extension.js",

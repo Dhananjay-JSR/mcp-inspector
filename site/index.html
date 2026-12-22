@@ -13,6 +13,8 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+	<link rel="alternate" type="text/markdown" href="llms.txt" title="Agent summary">
+	<link rel="alternate" type="text/markdown" href="llms-full.txt" title="Full agent documentation">
 	<link rel="stylesheet" href="tokens.css">
 	<link rel="stylesheet" href="styles.css">
 
@@ -28,16 +30,22 @@
 	<meta name="twitter:image" content="https://dhananjay-jsr.github.io/mcp-inspector/assets/og.png">
 
 	<script type="application/ld+json">
-	{
+{
 		"@context": "https://schema.org",
 		"@type": "SoftwareApplication",
 		"name": "MCP Inspector",
 		"alternateName": "MCP Inspector for VS Code",
 		"applicationCategory": "DeveloperApplication",
+		"applicationSubCategory": "MCP server debugger and tester",
 		"operatingSystem": "Visual Studio Code, macOS, Windows, Linux, Web",
 		"softwareVersion": "1.0.4",
+		"softwareRequirements": "Visual Studio Code 1.98.0 or newer",
+		"inLanguage": "en",
 		"description": "Inspect, debug and test Model Context Protocol (MCP) servers and MCP Apps inside Visual Studio Code. Supports STDIO, Streamable HTTP, SSE, OAuth, mTLS, and VS Code for the Web, plus a headless CLI for agents and CI.",
 		"url": "https://dhananjay-jsr.github.io/mcp-inspector/",
+		"downloadUrl": "https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector",
+		"screenshot": "https://dhananjay-jsr.github.io/mcp-inspector/assets/og.png",
+		"image": "https://dhananjay-jsr.github.io/mcp-inspector/assets/og.png",
 		"sameAs": [
 			"https://github.com/Dhananjay-JSR/mcp-inspector",
 			"https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector"
@@ -48,6 +56,16 @@
 			"priceCurrency": "USD"
 		},
 		"license": "https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/LICENSE",
+		"author": {
+			"@type": "Person",
+			"name": "Dhananjay Senday",
+			"url": "https://dhananjaay.dev"
+		},
+		"publisher": {
+			"@type": "Person",
+			"name": "Dhananjay Senday",
+			"url": "https://dhananjaay.dev"
+		},
 		"featureList": [
 			"Inspect MCP servers over STDIO, Streamable HTTP and SSE",
 			"Run MCP tools with typed schema forms",
@@ -56,6 +74,76 @@
 			"Private CA and mutual TLS support on desktop",
 			"Protocol trace and execution history",
 			"Headless CLI for agents and CI"
+		],
+		"keywords": "MCP, Model Context Protocol, MCP Inspector, VS Code, MCP Apps, OAuth, mTLS, Streamable HTTP, SSE, AI agents",
+		"softwareHelp": "https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt",
+		"isAccessibleForFree": true,
+		"audience": {
+			"@type": "DeveloperAudience"
+		}
+	}
+	</script>
+	<script type="application/ld+json">
+{
+		"@context": "https://schema.org",
+		"@type": "FAQPage",
+		"mainEntity": [
+			{
+				"@type": "Question",
+				"name": "What is MCP Inspector?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "MCP Inspector is a Visual Studio Code extension and CLI for inspecting Model Context Protocol (MCP) servers. It connects to a server, lists its tools and MCP Apps, runs tools with your own arguments, and shows the MCP protocol messages exchanged."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "How do I debug an MCP server in VS Code?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "Install MCP Inspector from the VS Code Marketplace, open the MCP Inspector panel, choose Local (STDIO) or Remote (URL), connect, then run tools and open the protocol drawer. Connection errors such as CORS, auth, DNS and TLS are classified in the panel."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "How is this different from the standalone MCP Inspector?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "This inspector runs inside VS Code and vscode.dev, so you stay in your editor. It adds MCP Apps checks and in-editor rendering, execution history, classified error cards, static headers, private CA/mTLS support, a web relay, and a headless CLI for CI and agents."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "Does MCP Inspector work in VS Code for the Web?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "Yes. It runs in vscode.dev and github.dev for remote servers over Streamable HTTP and SSE, including OAuth-protected servers. STDIO is only available on desktop or in Codespaces."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "How do I test or render MCP Apps?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "Tools that declare a UI resource get an MCP App badge. The MCP Apps section checks the App metadata and can render a View with no execution context, with a saved execution, or after running the tool with Run & render."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "Does it support OAuth-protected MCP servers?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "Yes. When a server answers 401 and advertises OAuth metadata, MCP Inspector discovers the authorization server, registers a client with PKCE, opens the sign-in page and retries with the token. It also supports static Authorization headers."
+				}
+			},
+			{
+				"@type": "Question",
+				"name": "Is MCP Inspector free and open source?",
+				"acceptedAnswer": {
+					"@type": "Answer",
+					"text": "Yes. The extension and CLI are MIT-licensed open source. Source code and issues are at https://github.com/Dhananjay-JSR/mcp-inspector."
+				}
+			}
 		]
 	}
 	</script>
@@ -280,8 +368,9 @@
 			<div class="cli-copy">
 				<span class="section-tick" aria-hidden="true">03</span>
 				<h2 id="cli-title">Check the App before the chat opens.</h2>
-				<p>The same core ships as <code>mcp-inspector</code>, a headless CLI for agents and CI. It checks whether a server's MCP Apps metadata will render before a host tries, lists tools, or reads a resource. Output is JSON when stdout is not a TTY.</p>
+				<p>The same core ships as <code>mcp-inspector</code>, a headless CLI for agents and CI. It checks whether a server's MCP Apps metadata will render before a host tries, lists tools, or reads a resource. Output is JSON when stdout is not a TTY; <code>--help --json</code> and <code>mcp-inspector schema</code> describe every command.</p>
 				<p class="text-link"><a href="https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci">Install the CLI from GitHub <span aria-hidden="true">→</span></a></p>
+				<p class="text-link"><a href="llms-full.txt">Read the agent documentation (llms-full.txt) <span aria-hidden="true">→</span></a></p>
 			</div>
 
 			<figure class="terminal" aria-label="CLI command and output example">
@@ -405,6 +494,7 @@
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/CHANGELOG.md">Changelog</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/issues">Issues</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector-relay">Relay</a>
+			<a href="llms-full.txt">Agent docs</a>
 			<a href="https://dhananjaay.dev">Dhananjaay.dev</a>
 		</nav>
 	</footer>
