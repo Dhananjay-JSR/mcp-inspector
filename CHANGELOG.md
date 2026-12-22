@@ -1,3 +1,9 @@
+## [1.0.3](https://github.com/[secure]/mcp-[secure]/compare/v1.0.2...v1.0.3) (2026-12-22)
+
+### Bug Fixes
+
+* open authorization URLs verbatim on the web ([995cd21](https://github.com/[secure]/mcp-[secure]/commit/995cd21945ea5a41783e3ae5db2082e5f1281afe)), closes [#73](https://github.com/[secure]/mcp-[secure]/issues/73)
+
 ## [1.0.2](https://github.com/Dhananjay-JSR/mcp-inspector/compare/v1.0.1...v1.0.2) (2026-12-20)
 
 ### Bug Fixes
