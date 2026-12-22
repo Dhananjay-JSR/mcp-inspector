@@ -344,11 +344,17 @@ async function interceptExternalLinks() {
     const promptAnswer = (args) => {
       const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
       const message = String(options.message ?? "");
+      const buttons = Array.isArray(options.buttons) ? options.buttons : [];
+      // Button order differs by platform (Linux puts "Open" last), so match by label.
+      const normalize = (label) => String(label).replace(/[&_]/g, "").trim().toLowerCase();
       // "Open" the OAuth authorize URL.
-      if (/open the external website/i.test(message)) return 0;
+      if (/open the external website/i.test(message)) {
+        const index = buttons.findIndex((label) => normalize(label) === "open");
+        return index >= 0 ? index : 0;
+      }
       // Headless Linux has no OS keyring; VS Code asks to fall back.
-      if (/OS keyring couldn't be identified/i.test(message) && Array.isArray(options.buttons)) {
-        const index = options.buttons.findIndex((label) => /weaker encryption/i.test(String(label)));
+      if (/OS keyring couldn't be identified/i.test(message)) {
+        const index = buttons.findIndex((label) => /weaker encryption/i.test(String(label)));
         if (index >= 0) return index;
       }
       return undefined;
