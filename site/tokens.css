@@ -1,0 +1,119 @@
+/*
+ * MCP Inspector — Wire Desk light visual tokens.
+ * Pages consume semantic tokens only.
+ */
+:root {
+	color-scheme: light;
+
+	/* ---------- type ---------- */
+	--font-sans: "IBM Plex Sans", "Helvetica Neue", sans-serif;
+	--font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-base: 1rem;
+	--text-lg: 1.125rem;
+	--text-xl: 1.375rem;
+	--text-2xl: clamp(1.5rem, 2.4vw, 2rem);
+	--text-3xl: clamp(2rem, 4.4vw, 3.25rem);
+	--text-4xl: clamp(2.6rem, 6.2vw, 4.75rem);
+	--leading-tight: 1.08;
+	--leading-heading: 1.16;
+	--leading-body: 1.58;
+	--leading-code: 1.65;
+	--tracking-tight: -0.035em;
+	--tracking-normal: 0em;
+	--tracking-label: 0.08em;
+	--measure: 64ch;
+	--measure-narrow: 46ch;
+
+	/* ---------- spacing, 4px base ---------- */
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--space-10: 2.5rem;
+	--space-12: 3rem;
+	--space-16: 4rem;
+	--space-20: 5rem;
+	--space-24: 6rem;
+	--space-32: 8rem;
+	--space-page: clamp(var(--space-4), 4vw, var(--space-10));
+	--page-max: 74rem;
+	--rail-width: 7.5rem;
+
+	/* ---------- shape / line / motion ---------- */
+	--radius-1: 0.25rem;
+	--radius-2: 0.5rem;
+	--radius-3: 0.875rem;
+	--radius-pill: 999rem;
+	--border-hairline: 1px;
+	--border-strong: 2px;
+	--focus-width: 3px;
+	--stroke-icon: 1.5;
+	--duration-fast: 120ms;
+	--duration-base: 220ms;
+	--duration-draw: 900ms;
+	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+	/* ---------- primitive color scales (OKLCH) ---------- */
+	/* Paper: cool near-white, never pure white */
+	--paper-50: oklch(0.995 0.002 235);
+	--paper-100: oklch(0.978 0.004 235);
+	--paper-200: oklch(0.955 0.008 235);
+	--paper-300: oklch(0.9 0.012 235);
+
+	/* Graphite ink */
+	--ink-900: oklch(0.24 0.03 250);
+	--ink-700: oklch(0.35 0.025 250);
+	--ink-500: oklch(0.46 0.02 250);
+
+	/* Signal accent: one warm vermilion for live actions and protocol pulses */
+	--signal-700: oklch(0.4 0.17 33);
+	--signal-600: oklch(0.45 0.18 33);
+	--signal-500: oklch(0.52 0.19 35);
+
+	/* Status (used only where status has meaning) */
+	--good-500: oklch(0.52 0.12 155);
+	--warn-500: oklch(0.62 0.14 75);
+
+	/* ---------- semantic roles ---------- */
+	--color-canvas: var(--paper-100);
+	--color-surface: var(--paper-50);
+	--color-surface-muted: var(--paper-200);
+	--color-rule: var(--paper-300);
+	--color-text: var(--ink-900);
+	--color-text-muted: var(--ink-500);
+	--color-border: oklch(0.87 0.014 240);
+	--color-border-strong: var(--ink-700);
+	--color-accent: var(--signal-500);
+	--color-accent-strong: var(--signal-600);
+	--color-on-accent: var(--paper-50);
+	--color-focus: var(--signal-500);
+	--color-good: var(--good-500);
+	--color-warn: var(--warn-500);
+
+	/* ---------- component tokens ---------- */
+	--button-height: 2.75rem;
+	--button-padding-x: 1.25rem;
+	--button-radius: var(--radius-2);
+	--button-font-size: var(--text-sm);
+	--card-padding: var(--space-6);
+	--card-radius: var(--radius-2);
+	--nav-height: 4rem;
+	--status-size: 0.625rem;
+	--rule-width: var(--border-hairline);
+	--section-space: clamp(var(--space-16), 8vw, var(--space-24));
+	--code-padding: var(--space-5);
+
+	/* ---------- fluid type roles ---------- */
+	--type-display: var(--text-4xl);
+	--type-h2: var(--text-3xl);
+	--type-h3: var(--text-xl);
+	--type-body: var(--text-base);
+	--type-small: var(--text-sm);
+	--type-code: var(--text-sm);
+	--type-label: var(--text-xs);
+}
