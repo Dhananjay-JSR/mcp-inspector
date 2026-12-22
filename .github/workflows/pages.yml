@@ -36,6 +36,7 @@ jobs:
         run: |
           test -f site/index.html
           test -f site/styles.css
+          test -f site/site.js
           test -f site/assets/og.png
           test -f site/robots.txt
           test -f site/sitemap.xml

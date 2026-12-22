@@ -55,7 +55,6 @@
 	--stroke-icon: 1.5;
 	--duration-fast: 120ms;
 	--duration-base: 220ms;
-	--duration-draw: 900ms;
 	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 	/* ---------- primitive color scales (OKLCH) ---------- */
