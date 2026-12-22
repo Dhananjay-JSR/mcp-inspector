@@ -12,7 +12,7 @@
  */
 import { _electron as electron } from "playwright-core";
 import { chromium } from "playwright-core";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -262,7 +262,7 @@ function browserVisit(url, depth = 0) {
         hostname: target.hostname,
         port: target.port,
         path: target.pathname + target.search,
-        rejectUnauthorized: false,
+        ca: readFileSync(CA_CRT),
         headers: { accept: "text/html" },
       },
       (response) => {
@@ -290,7 +290,7 @@ function oauthFixture(method, path) {
         port: OAUTH_FIXTURE_PORT,
         path,
         method,
-        rejectUnauthorized: false,
+        ca: readFileSync(CA_CRT),
         headers: { accept: "application/json" },
       },
       (response) => {
@@ -320,7 +320,6 @@ function oauthFixture(method, path) {
 async function interceptExternalLinks() {
   await app.evaluate(({ shell, dialog }) => {
     globalThis.__e2eOpened = [];
-    globalThis.__e2eDialogs = [];
     shell.openExternal = async (url) => {
       globalThis.__e2eOpened.push(String(url));
       return true;
@@ -328,18 +327,6 @@ async function interceptExternalLinks() {
 
     // Desktop VS Code routes confirmations through a native dialog
     // (Electron dialog.showMessageBox), which is not part of the page DOM.
-    const record = (args) => {
-      try {
-        const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
-        globalThis.__e2eDialogs.push({
-          type: options.type,
-          message: String(options.message ?? "").slice(0, 160),
-          detail: String(options.detail ?? "").slice(0, 120),
-          buttons: options.buttons,
-        });
-      } catch {}
-    };
-
     /** Which button a dialog should get in the E2E, or undefined to show it. */
     const promptAnswer = (args) => {
       const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
@@ -362,7 +349,6 @@ async function interceptExternalLinks() {
 
     const originalAsync = dialog.showMessageBox.bind(dialog);
     dialog.showMessageBox = (...args) => {
-      record(args);
       const answer = promptAnswer(args);
       if (answer !== undefined) {
         const callback = args[args.length - 1];
@@ -377,7 +363,6 @@ async function interceptExternalLinks() {
 
     const originalSync = dialog.showMessageBoxSync.bind(dialog);
     dialog.showMessageBoxSync = (...args) => {
-      record(args);
       const answer = promptAnswer(args);
       if (answer !== undefined) return answer;
       return originalSync(...args);
@@ -833,15 +818,6 @@ try {
         await page.waitForTimeout(400);
       }
       t.ok("the extension opens the authorization URL", !!authUrl, authUrl ? authUrl.slice(0, 70) + "…" : "");
-      if (!authUrl) {
-        const diag = await app
-          .evaluate(() => ({ opened: globalThis.__e2eOpened, dialogs: globalThis.__e2eDialogs }))
-          .catch((e) => ({ error: String(e) }));
-        const stats = await oauthFixture("GET", "/__stats").catch((e) => ({ error: String(e) }));
-        const status = await form.locator("#status").innerText().catch(() => "?");
-        log("OAuth debug:", JSON.stringify({ status, diag, stats }).slice(0, 1500));
-      }
-
       if (authUrl) {
         const params = new URL(authUrl).searchParams;
         t.ok("requests an authorization code", params.get("response_type") === "code");
@@ -995,14 +971,6 @@ try {
           await page.waitForTimeout(500);
         }
         t.ok("the real authorization URL opens", !!authUrl, authUrl ? authUrl.slice(0, 90) : "");
-        if (!authUrl) {
-          const diag = await app
-            .evaluate(() => ({ opened: globalThis.__e2eOpened, dialogs: globalThis.__e2eDialogs }))
-            .catch((e) => ({ error: String(e) }));
-          const status = await form.locator("#status").innerText().catch(() => "?");
-          const err = await failureText(form);
-          log("Real OAuth debug:", JSON.stringify({ status, err, diag }).slice(0, 1500));
-        }
         await t.shot("auth-real-oauth");
         // Do not complete sign-in; cancel the pending request.
         await form.locator("#connectButton").click().catch(() => {});
