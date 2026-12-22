@@ -596,6 +596,7 @@ async function connect(t, form, target) {
 
 let app;
 let browser;
+let context;
 let page;
 
 try {
@@ -603,7 +604,13 @@ try {
     await ensureWebServers();
     log("launching Chromium against", WEB_URL);
     browser = await chromium.launch({ headless: true });
-    page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // The OAuth fixture uses HTTPS with the test CA. On the web, browser trust
+    // decides, so tell Chromium to accept it for this local run.
+    context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1440, height: 900 },
+    });
+    page = await context.newPage();
     await page.goto(WEB_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
   } else {
     const code = process.env.E2E_CODE_BIN ?? findVsCodeBinary();
@@ -799,6 +806,80 @@ try {
     await t.shot("auth-static-token");
     await leaveDisconnected();
   });
+
+  if (surface === "web") {
+    await ensureOAuthFixture();
+
+    await scenario("OAuth sign-in on the web, token refresh and the full flow", async (t) => {
+      const form = await leaveDisconnected();
+      await fillRemoteForm(form, { url: OAUTH_FIXTURE_URL, authMode: "oauth" });
+      const popupPromise = context.waitForEvent("page", { timeout: 30000 });
+      await form.locator("#connectButton").click();
+
+      const popup = await popupPromise;
+      await popup.waitForURL(/\/callback\?/, { timeout: 20000 }).catch(() => {});
+      const callback = new URL(popup.url());
+      t.ok(
+        "the workbench opens the authorization URL and the provider redirects to the callback",
+        callback.pathname === "/callback" && callback.searchParams.has("code"),
+        popup.url().slice(0, 80),
+      );
+
+      const stats = await oauthFixture("GET", "/__stats");
+      const client = stats.clients?.find(
+        (entry) => entry.clientId === stats.lastAuthorize?.clientId,
+      );
+      const registered = client?.redirectUris?.[0];
+      t.ok(
+        "the provider accepted the redirect URI the client registered",
+        !!registered && stats.lastAuthorize?.redirectUri === registered,
+        String(stats.lastAuthorize?.redirectUri ?? "").slice(0, 80),
+      );
+
+      // VS Code asks permission the first time an extension URI handler runs.
+      await page
+        .locator(".monaco-dialog-box")
+        .getByRole("button", { name: "Open", exact: true })
+        .first()
+        .click({ timeout: 15000 })
+        .catch(() => {});
+
+      const connected = await waitFrameText(form, "#status", /Connected/, 30000);
+      t.ok("connected after sign-in on the web", !!connected.frame, connected.text);
+      const tools = await waitFrameText(form, "#toolsList", /roll_dice/, 5000);
+      t.ok("lists roll_dice", !!tools.frame);
+
+      // Expire the token and press Refresh: a real refresh_token grant, no new tab.
+      const statsBefore = await oauthFixture("GET", "/__stats");
+      await oauthFixture("POST", "/__expire");
+      const tabsBefore = context.pages().length;
+      await form.locator("#refreshButton").click();
+      let refreshed = false;
+      let latest = statsBefore;
+      const deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        latest = await oauthFixture("GET", "/__stats");
+        const count = (grants) => grants.filter((grant) => grant === "refresh_token").length;
+        if (count(latest.grants) > count(statsBefore.grants)) {
+          refreshed = true;
+          break;
+        }
+        await page.waitForTimeout(400);
+      }
+      t.ok(
+        "the expired access token is refreshed with a refresh_token grant",
+        refreshed,
+        JSON.stringify(latest.grants),
+      );
+      t.ok("the refresh opens no new browser tab", context.pages().length === tabsBefore);
+      const relisted = await waitFrameText(form, "#toolsList", /roll_dice/, 10000);
+      t.ok("tools are listed again after the refresh", !!relisted.frame);
+
+      await t.shot("auth-web-oauth");
+      await runSignedInFlow(t, form);
+      await leaveDisconnected();
+    });
+  }
 
   if (surface === "desktop") {
     await ensureOAuthFixture();

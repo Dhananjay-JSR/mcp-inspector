@@ -99,6 +99,7 @@ const accessTokens = new Map();
 const refreshTokens = new Map();
 /** Grant types seen at /token, so tests can assert a real token refresh. */
 const grantLog = [];
+let lastAuthorizeRequest = null;
 let nextId = 0;
 
 function randomToken() {
@@ -139,7 +140,11 @@ const server = createServer(
     if (request.method === "GET" && path === "/__stats") {
       sendJson(response, 200, {
         grants: grantLog,
-        clients: clients.size,
+        clients: [...clients.values()].map((client) => ({
+          clientId: client.client_id,
+          redirectUris: client.redirect_uris,
+        })),
+        lastAuthorize: lastAuthorizeRequest,
         accessTokens: accessTokens.size,
         refreshTokens: refreshTokens.size,
       });
@@ -208,6 +213,14 @@ const server = createServer(
       const method = url.searchParams.get("code_challenge_method") ?? "";
       const state = url.searchParams.get("state");
       const client = clients.get(clientId);
+      lastAuthorizeRequest = {
+        clientId,
+        redirectUri,
+        registered: client?.redirect_uris ?? null,
+        responseType: url.searchParams.get("response_type"),
+        method,
+        hasChallenge: Boolean(codeChallenge),
+      };
 
       if (!client || !client.redirect_uris?.includes(redirectUri)) {
         sendJson(response, 400, { error: "invalid_request", error_description: "Unknown client or redirect_uri" });
