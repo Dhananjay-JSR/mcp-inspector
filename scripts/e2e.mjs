@@ -326,9 +326,8 @@ async function interceptExternalLinks() {
       return true;
     };
 
-    // Desktop VS Code routes this confirmation through a native dialog
+    // Desktop VS Code routes confirmations through a native dialog
     // (Electron dialog.showMessageBox), which is not part of the page DOM.
-    const isExternalConfirm = (args) => /open the external website/i.test(JSON.stringify(args));
     const record = (args) => {
       try {
         const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
@@ -341,16 +340,31 @@ async function interceptExternalLinks() {
       } catch {}
     };
 
+    /** Which button a dialog should get in the E2E, or undefined to show it. */
+    const promptAnswer = (args) => {
+      const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
+      const message = String(options.message ?? "");
+      // "Open" the OAuth authorize URL.
+      if (/open the external website/i.test(message)) return 0;
+      // Headless Linux has no OS keyring; VS Code asks to fall back.
+      if (/OS keyring couldn't be identified/i.test(message) && Array.isArray(options.buttons)) {
+        const index = options.buttons.findIndex((label) => /weaker encryption/i.test(String(label)));
+        if (index >= 0) return index;
+      }
+      return undefined;
+    };
+
     const originalAsync = dialog.showMessageBox.bind(dialog);
     dialog.showMessageBox = (...args) => {
       record(args);
-      if (isExternalConfirm(args)) {
+      const answer = promptAnswer(args);
+      if (answer !== undefined) {
         const callback = args[args.length - 1];
         if (typeof callback === "function") {
-          callback(0, false);
+          callback(answer, false);
           return;
         }
-        return Promise.resolve({ response: 0, checkboxChecked: false });
+        return Promise.resolve({ response: answer, checkboxChecked: false });
       }
       return originalAsync(...args);
     };
@@ -358,7 +372,8 @@ async function interceptExternalLinks() {
     const originalSync = dialog.showMessageBoxSync.bind(dialog);
     dialog.showMessageBoxSync = (...args) => {
       record(args);
-      if (isExternalConfirm(args)) return 0;
+      const answer = promptAnswer(args);
+      if (answer !== undefined) return answer;
       return originalSync(...args);
     };
   });
