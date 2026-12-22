@@ -139,6 +139,119 @@ jobs:
       - name: Run web extension tests
         run: xvfb-run -a yarn test:web
 
+  e2e-web:
+    name: E2E click-through (web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          test "v$(cat .nvmrc)" = "$(node --version)"
+          test "$(yarn --version | cut -d. -f1,2)" = "1.22"
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+
+      - name: Install Chromium and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npx playwright install --with-deps chromium
+
+      - name: Build the web extension
+        run: yarn compile-web
+
+      # Drives the real extension UI in Chromium: connect, run, render,
+      # reuse an execution, inspect the protocol, and disconnect.
+      - name: Run web click-through
+        run: xvfb-run -a yarn e2e:web
+
+      - name: Upload E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web-screenshots
+          path: /tmp/mcp-e2e/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-desktop:
+    name: E2E click-through (desktop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Desktop UI automation is newer and more environment-sensitive; report
+    # it but do not block the pipeline until it has proven stable.
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          test "v$(cat .nvmrc)" = "$(node --version)"
+          test "$(yarn --version | cut -d. -f1,2)" = "1.22"
+
+      - name: Cache VS Code desktop download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vscode-test
+          key: vscode-desktop-${{ runner.os }}-${{ hashFiles('.vscode-test.mjs') }}
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+
+      - name: Install virtual display and VS Code libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libnss3 libgbm1 libxss1 libxtst6 || true
+          sudo apt-get install -y libatk-bridge2.0-0t64 libgtk-3-0t64 libasound2t64 \
+            || sudo apt-get install -y libatk-bridge2.0-0 libgtk-3-0 libasound2
+
+      - name: Build the desktop extension
+        run: yarn compile
+
+      - name: Resolve the desktop VS Code binary
+        shell: bash
+        run: |
+          CODE_BIN="$(node -e "require('@vscode/test-electron').downloadAndUnzipVSCode('1.98.0').then(p => process.stdout.write(p))")"
+          echo "E2E_CODE_BIN=$CODE_BIN" >> "$GITHUB_ENV"
+          echo "Using VS Code binary: $CODE_BIN"
+
+      - name: Run desktop click-through
+        run: xvfb-run -a yarn e2e:desktop
+
+      - name: Upload E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-desktop-screenshots
+          path: /tmp/mcp-e2e/**
+          if-no-files-found: ignore
+          retention-days: 7
+
   package:
     name: Package VSIX
     runs-on: ubuntu-latest
