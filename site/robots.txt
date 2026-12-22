@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dhananjay-jsr.github.io/mcp-inspector/sitemap.xml
