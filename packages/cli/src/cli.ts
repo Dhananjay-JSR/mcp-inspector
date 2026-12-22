@@ -3,6 +3,9 @@ import { Client } from "@modelcontextprotocol/client";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import {
   DEFAULT_CLIENT_INFO,
+  getServerSkill,
+  listServerSkills,
+  readServerSkillFile,
   runAppsCheck,
   runAppsCheckPair,
   uiClientCapabilities,
@@ -15,7 +18,7 @@ import {
   UsageError,
 } from "./args";
 import type { FlagValue } from "./args";
-import { bodyText, checkText, toolsText } from "./format";
+import { bodyText, checkText, skillsText, toolsText } from "./format";
 import { ExecutionHistory, executionStatus, serverKey } from "./history";
 import { render } from "./render";
 import { resolve } from "node:path";
@@ -96,6 +99,18 @@ const HELP = {
       name: "resources read",
       usage: "mcp-inspector resources read <server> --uri <ui://…>",
       description: "Read one resource, usually a View document.",
+    },
+    {
+      name: "skills list",
+      usage: "mcp-inspector skills list <server>",
+      description: "List the MCP Skills extension entries a server exposes.",
+    },
+    {
+      name: "skills read",
+      usage:
+        "mcp-inspector skills read <server> --uri <skill://…/SKILL.md> [--ref <path>]",
+      description:
+        "Read and verify one file of a listed skill. Defaults to SKILL.md.",
     },
     {
       name: "schema",
@@ -222,6 +237,28 @@ const SCHEMAS: Record<string, unknown> = {
       contents: { type: "array", items: { type: "object" } },
     },
   },
+  "skills list": {
+    schema: "mcp-inspector/skills-list@1",
+    type: "object",
+    required: ["schema", "skills"],
+    properties: {
+      schema: { const: "mcp-inspector/skills-list@1" },
+      server: { type: "object" },
+      skills: { type: "array", items: { type: "object" } },
+    },
+  },
+  "skills read": {
+    schema: "mcp-inspector/skills-read@1",
+    type: "object",
+    required: ["schema", "uri", "file"],
+    properties: {
+      schema: { const: "mcp-inspector/skills-read@1" },
+      server: { type: "object" },
+      uri: { type: "string" },
+      ref: { type: ["string", "null"] },
+      file: { type: "object" },
+    },
+  },
 };
 
 export async function main(argv: string[], io: CliIO = defaultIO): Promise<number> {
@@ -270,6 +307,10 @@ async function dispatch(argv: string[], io: CliIO): Promise<number> {
       return executionsList(server, flags, io);
     case "resources read":
       return resourcesRead(server, flags, io);
+    case "skills list":
+      return skillsList(server, flags, io);
+    case "skills read":
+      return skillsRead(server, flags, io);
     default:
       throw new UsageError(`Unknown command: ${positionals.join(" ")}`);
   }
@@ -630,6 +671,69 @@ async function resourcesRead(
         contents: result.contents,
       },
       bodyText(result.contents),
+    );
+    return 0;
+  } finally {
+    await close();
+  }
+}
+
+async function skillsList(
+  server: string | undefined,
+  flags: Record<string, FlagValue>,
+  io: CliIO,
+): Promise<number> {
+  const spec = parseServerSpec(server, flagStrings(flags, "header"));
+  const { client, close } = await connectClient(spec);
+
+  try {
+    const { skills, error } = await listServerSkills(client);
+    if (error) {
+      throw new Error(error);
+    }
+    print(
+      io,
+      flags,
+      {
+        schema: "mcp-inspector/skills-list@1",
+        server: clientServer(client),
+        skills,
+      },
+      skillsText(skills),
+    );
+    return 0;
+  } finally {
+    await close();
+  }
+}
+
+async function skillsRead(
+  server: string | undefined,
+  flags: Record<string, FlagValue>,
+  io: CliIO,
+): Promise<number> {
+  const spec = parseServerSpec(server, flagStrings(flags, "header"));
+  const uri = flagStringFlag(flags, "uri");
+  if (!uri) {
+    throw new UsageError("Missing --uri <skill://…/SKILL.md>.");
+  }
+  const ref = flagStringFlag(flags, "ref");
+  const { client, close } = await connectClient(spec);
+
+  try {
+    const skill = await getServerSkill(client, uri);
+    const file = await readServerSkillFile(client, skill, ref);
+    print(
+      io,
+      flags,
+      {
+        schema: "mcp-inspector/skills-read@1",
+        server: clientServer(client),
+        uri: skill.uri,
+        ref: ref ?? null,
+        file,
+      },
+      file.text ?? bodyText(file),
     );
     return 0;
   } finally {

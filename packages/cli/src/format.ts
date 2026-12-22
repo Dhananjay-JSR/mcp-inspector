@@ -75,6 +75,26 @@ export function toolsText(tools: Array<{ name?: string; description?: string }>)
     .join("\n");
 }
 
+export function skillsText(
+  skills: Array<{
+    uri?: string;
+    frontmatter?: { name?: string; description?: string };
+  }>,
+): string {
+  if (skills.length === 0) {
+    return "No skills.";
+  }
+  return skills
+    .map((skill) => {
+      const name = skill.frontmatter?.name ?? skill.uri ?? "(unnamed)";
+      const description = skill.frontmatter?.description
+        ? `  — ${skill.frontmatter.description}`
+        : "";
+      return `${name}${description}\n  ${skill.uri ?? ""}`;
+    })
+    .join("\n");
+}
+
 export function bodyText(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }

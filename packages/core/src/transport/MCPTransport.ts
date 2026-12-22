@@ -21,11 +21,12 @@ import { SecretStorageOAuthProvider, supportsOAuth } from "../auth/provider";
 import { describeError, describeOAuthBootstrapFailure, isOAuthDiscoveryFailure } from "../errorHints";
 import { DEFAULT_CLIENT_INFO, noopNotifier } from "../ports";
 import { toTool } from "../toolMapping";
+import { getServerSkill, listServerSkills, readServerSkillFile } from "../skills";
 import { connectWithFallback } from "../remote";
 import { createTlsFetch } from "./tls";
 import type { TlsConfig, TlsFetch } from "./tls";
 import type { ClientInfo, Notifier, SecretStore } from "../ports";
-import type { ConnectionResult, HeadersMap, IMCPClient, Tool, ToolResult } from "../types";
+import type { ConnectionResult, HeadersMap, IMCPClient, Skill, SkillReadResult, Tool, ToolResult } from "../types";
 
 function requestOptions(
   headers?: HeadersMap,
@@ -51,6 +52,7 @@ export class MCPClient implements IMCPClient {
     | StreamableHTTPClientTransport
     | null = null;
   private tools: Tool[] = [];
+  private skills: Skill[] = [];
   private tlsFetch?: TlsFetch;
   private recording: Recording = createRecording();
 
@@ -76,8 +78,10 @@ export class MCPClient implements IMCPClient {
 
       const toolsResult = await this.mcp.listTools();
       this.tools = toolsResult.tools.map(toTool);
+      const skillListing = await listServerSkills(this.mcp);
+      this.skills = skillListing.skills;
 
-      return { success: true, tools: this.tools };
+      return { success: true, tools: this.tools, skills: this.skills, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
     } catch (error) {
       const failure = describeError(error, null);
       return {
@@ -115,11 +119,13 @@ export class MCPClient implements IMCPClient {
 
       const toolsResult = await this.mcp.listTools();
       this.tools = toolsResult.tools.map(toTool);
+      const skillListing = await listServerSkills(this.mcp);
+      this.skills = skillListing.skills;
 
       this.notifier.info(
         `Connected to MCP server via SSE with ${this.tools.length} tools`,
       );
-      return { success: true, tools: this.tools };
+      return { success: true, tools: this.tools, skills: this.skills, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
     } catch (e) {
       if (e instanceof UnauthorizedError) {
         return { success: false, authRequired: true, error: "This server requires sign-in.", kind: "auth" };
@@ -173,11 +179,13 @@ export class MCPClient implements IMCPClient {
 
       const toolsResult = await this.mcp.listTools();
       this.tools = toolsResult.tools.map(toTool);
+      const skillListing = await listServerSkills(this.mcp);
+      this.skills = skillListing.skills;
 
       this.notifier.info(
         `Connected to MCP server via Streamable HTTP with ${this.tools.length} tools`,
       );
-      return { success: true, tools: this.tools };
+      return { success: true, tools: this.tools, skills: this.skills, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
     } catch (error) {
       if (error instanceof UnauthorizedError) {
         return { success: false, authRequired: true, error: "This server requires sign-in.", kind: "auth" };
@@ -389,11 +397,51 @@ export class MCPClient implements IMCPClient {
     return this.tools;
   }
 
+  async refreshSkills(): Promise<Skill[]> {
+    if (!this.transport) {
+      return [];
+    }
+    const listing = await listServerSkills(this.mcp);
+    if (listing.error) {
+      throw new Error(listing.error);
+    }
+    this.skills = listing.skills;
+    return this.skills;
+  }
+
+  async readSkill(uri: string, ref?: string): Promise<SkillReadResult> {
+    if (!this.transport) {
+      return { success: false, error: "Not connected to any transport" };
+    }
+    try {
+      let skill = this.skills.find((candidate) => candidate.uri === uri);
+      if (!skill) {
+        const fetched = await getServerSkill(this.mcp, uri);
+        this.skills = [
+          ...this.skills.filter((candidate) => candidate.uri !== fetched.uri),
+          fetched,
+        ];
+        skill = fetched;
+      }
+      const file = await readServerSkillFile(this.mcp, skill, ref);
+      return { success: true, file };
+    } catch (error) {
+      const failure = describeError(error, null, { fallbackKind: "protocol" });
+      return {
+        success: false,
+        error: failure.message,
+        details: failure.details,
+        kind: failure.kind,
+      };
+    }
+  }
+
   async disconnect(): Promise<void> {
     if (this.transport) {
       await this.mcp.close();
       this.transport = null;
       this.tools = [];
+      this.skills = [];
       this.recording = createRecording();
     }
     await this.closeTlsFetch();

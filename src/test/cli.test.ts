@@ -129,6 +129,59 @@ suite("CLI", () => {
 		assert.strictEqual(output.schema, "mcp-inspector/apps-check@1");
 	});
 
+	test("skills list returns the fixture skills", async function () {
+		this.timeout(30000);
+		const result = await run([
+			"skills",
+			"list",
+			"stdio:node fixtures/skills-dice/server.mjs",
+			"--json",
+		]);
+
+		assert.strictEqual(result.code, 0, result.stderr);
+		const output = JSON.parse(result.stdout);
+		assert.strictEqual(output.schema, "mcp-inspector/skills-list@1");
+		assert.strictEqual(output.skills.length, 1);
+		assert.strictEqual(output.skills[0].uri, "skill://dice-guide/SKILL.md");
+		assert.strictEqual(output.skills[0].frontmatter.name, "dice-guide");
+	});
+
+	test("skills read verifies SKILL.md and a reference file", async function () {
+		this.timeout(30000);
+		const manifest = await run([
+			"skills",
+			"read",
+			"stdio:node fixtures/skills-dice/server.mjs",
+			"--uri",
+			"skill://dice-guide/SKILL.md",
+			"--json",
+		]);
+
+		assert.strictEqual(manifest.code, 0, manifest.stderr);
+		const output = JSON.parse(manifest.stdout);
+		assert.strictEqual(output.schema, "mcp-inspector/skills-read@1");
+		assert.strictEqual(output.file.verified, true);
+		assert.match(output.file.text, /# Dice Guide/);
+		assert.strictEqual(output.file.frontmatter.name, "dice-guide");
+
+		const reference = await run([
+			"skills",
+			"read",
+			"stdio:node fixtures/skills-dice/server.mjs",
+			"--uri",
+			"skill://dice-guide/SKILL.md",
+			"--ref",
+			"references/guide.md",
+			"--json",
+		]);
+
+		assert.strictEqual(reference.code, 0, reference.stderr);
+		const refOutput = JSON.parse(reference.stdout);
+		assert.strictEqual(refOutput.file.verified, true);
+		assert.strictEqual(refOutput.file.uri, "skill://dice-guide/references/guide.md");
+		assert.match(refOutput.file.text, /Dice guide reference/);
+	});
+
 	test("tools list returns the fixture tools", async function () {
 		this.timeout(30000);
 		const result = await run(["tools", "list", "stdio:node fixtures/good-dice/server.mjs", "--json"]);

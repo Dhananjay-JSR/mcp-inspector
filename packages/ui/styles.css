@@ -1148,6 +1148,79 @@ pre {
 	font-size: 12px;
 }
 
+/* MCP Skills (SEP-2640). */
+.skills-panel {
+	margin-top: 24px;
+}
+
+.skills-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 4px;
+}
+
+.skills-header h2 {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--vscode-descriptionForeground);
+}
+
+.skills-title {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.skill-description {
+	margin: 4px 0 0;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.skill-files {
+	margin-top: 8px;
+}
+
+.skill-file-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 0;
+	font-size: 12px;
+}
+
+.skill-file-row code {
+	padding: 1px 5px;
+	border-radius: 3px;
+	background: var(--vscode-textCodeBlock-background, #8882);
+}
+
+.skill-file-row button {
+	margin-left: auto;
+	width: auto;
+	min-width: 48px;
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+	border: 1px solid var(--vscode-button-border, transparent);
+}
+
+.skill-content {
+	max-height: 240px;
+	margin: 8px 0 0;
+	padding: 8px;
+	overflow: auto;
+	border-radius: 3px;
+	background: var(--vscode-textCodeBlock-background, #8882);
+	font: 11px var(--vscode-editor-font-family, monospace);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
 .app-view {
 	margin-top: 10px;
 }

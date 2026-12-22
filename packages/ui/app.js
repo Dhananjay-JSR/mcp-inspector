@@ -380,6 +380,8 @@ function transportName(transport) {
 }
 
 let connectedTools = [];
+let connectedSkills = [];
+let skillsError = '';
 let connectedTransport = '';
 let lastAppsResult = null;
 let executions = [];
@@ -805,6 +807,9 @@ function protocolGroup(entry) {
 	const method = typeof message.method === 'string' ? message.method : '';
 
 	if (entry.request.channel === 'server') {
+		if (method === 'skills/list' || method === 'skills/get') {
+			return 'Skill loading';
+		}
 		if (method === 'resources/read') {
 			return 'Resource loading';
 		}
@@ -971,6 +976,7 @@ function renderProtocol() {
 	}
 
 	const order = [
+		'Skill loading',
 		'Resource loading',
 		'App initialization',
 		'Tool execution',
@@ -1077,6 +1083,107 @@ function renderApps(uri, executionId) {
 	send('renderApp', { uri, target: 'inline', executionId });
 }
 
+function skillFileLabel(skill, uri) {
+	const root = skill.uri.endsWith('/SKILL.md') ? skill.uri.slice(0, -'/SKILL.md'.length) : skill.uri;
+	if (uri === skill.uri) {
+		return 'SKILL.md';
+	}
+	if (uri.startsWith(root + '/')) {
+		return uri.slice(root.length + 1);
+	}
+	return uri;
+}
+
+function readSkillFile(skillUri, ref, card) {
+	const content = card && card.querySelector('.skill-content');
+	if (content) {
+		content.hidden = false;
+		content.textContent = 'Reading…';
+	}
+	send('readSkill', { uri: skillUri, ref: ref || undefined });
+}
+
+function renderSkillsPanel() {
+	const panel = document.getElementById('skillsPanel');
+	const list = document.getElementById('skillsList');
+	const count = document.getElementById('skillsCount');
+	const summary = document.getElementById('skillsSummary');
+	if (!panel || !list || !count || !summary) {
+		return;
+	}
+	list.replaceChildren();
+	if (connectedSkills.length === 0 && !skillsError) {
+		panel.hidden = true;
+		count.textContent = '';
+		summary.hidden = true;
+		summary.textContent = '';
+		return;
+	}
+	panel.hidden = false;
+	count.textContent = connectedSkills.length + (connectedSkills.length === 1 ? ' skill' : ' skills');
+	if (skillsError) {
+		summary.hidden = false;
+		summary.textContent = skillsError;
+		summary.className = 'apps-summary fail';
+	} else {
+		summary.hidden = true;
+		summary.textContent = '';
+		summary.className = 'apps-summary';
+	}
+
+	for (const skill of connectedSkills) {
+		const frontmatter = skill.frontmatter || {};
+		const card = document.createElement('div');
+		card.className = 'app-card skill-card';
+		card.dataset.skillUri = skill.uri;
+
+		const header = document.createElement('div');
+		header.className = 'app-card-header';
+		const titleWrap = document.createElement('div');
+		titleWrap.className = 'app-card-title-wrap';
+		const title = document.createElement('strong');
+		title.className = 'app-card-title';
+		title.textContent = frontmatter.name || skill.uri;
+		const meta = document.createElement('div');
+		meta.className = 'app-card-meta';
+		meta.textContent = skill.uri;
+		titleWrap.append(title, meta);
+		header.append(titleWrap);
+
+		const description = document.createElement('p');
+		description.className = 'skill-description';
+		description.textContent = frontmatter.description || '';
+
+		const files = document.createElement('div');
+		files.className = 'skill-files';
+		const resources = Array.isArray(skill.resources) ? skill.resources : [];
+		const entries = resources.length > 0
+			? resources.map(resource => ({ uri: resource.uri, ref: skillFileLabel(skill, resource.uri) }))
+			: [{ uri: skill.uri, ref: 'SKILL.md' }];
+		for (const entry of entries) {
+			const row = document.createElement('div');
+			row.className = 'skill-file-row';
+			const name = document.createElement('code');
+			name.textContent = entry.ref;
+			const read = document.createElement('button');
+			read.type = 'button';
+			read.textContent = 'Read';
+			read.setAttribute('aria-label', 'Read ' + entry.ref);
+			const ref = entry.ref === 'SKILL.md' ? '' : entry.ref;
+			read.addEventListener('click', () => readSkillFile(skill.uri, ref, card));
+			row.append(name, read);
+			files.append(row);
+		}
+
+		const content = document.createElement('pre');
+		content.className = 'skill-content';
+		content.hidden = true;
+
+		card.append(header, description, files, content);
+		list.append(card);
+	}
+}
+
 function displayTools(tools) {
 	const toolsList = document.getElementById('toolsList');
 	toolsList.replaceChildren();
@@ -1131,17 +1238,22 @@ onAny(message => {
 				updateConnectionUI(false);
 				hideErrorCard();
 				connectedTools = [];
+				connectedSkills = [];
+				skillsError = '';
 				connectedTransport = '';
 				executions = [];
 				protocolEvents = [];
 				toggleProtocol(false);
 				renderExecutions();
 				renderProtocol();
+				renderSkillsPanel();
 				renderAppsFindings(null);
 				disposeView();
 			} else if (message.data.success) {
 				const tools = message.data.tools || [];
 				connectedTools = tools;
+				connectedSkills = message.data.skills || [];
+				skillsError = message.data.skillsError || '';
 				connectedTransport = message.data.transport ? transportName(message.data.transport) : '';
 				lastAppsResult = null;
 				executions = [];
@@ -1156,6 +1268,7 @@ onAny(message => {
 				);
 				hideErrorCard();
 				displayTools(tools);
+				renderSkillsPanel();
 				renderAppsPanel();
 			} else {
 				updateConnectionUI(false);
@@ -1208,6 +1321,30 @@ onAny(message => {
 			document.getElementById('appsPanel').hidden = false;
 			displayTools(tools);
 			renderAppsPanel();
+			break;
+		}
+		case 'skillsUpdated': {
+			const data = message.data || {};
+			connectedSkills = data.skills || [];
+			skillsError = data.skillsError || '';
+			renderSkillsPanel();
+			break;
+		}
+		case 'skillFile': {
+			const data = message.data || {};
+			const card = Array.from(document.querySelectorAll('.skill-card'))
+				.find(element => element.dataset.skillUri === data.uri);
+			const content = card && card.querySelector('.skill-content');
+			if (content) {
+				content.hidden = false;
+				if (data.success && data.file) {
+					content.textContent = data.file.text !== undefined
+						? data.file.text
+						: `(binary file, ${data.file.size} bytes)`;
+				} else {
+					content.textContent = 'Read failed: ' + (data.error || 'Unknown error');
+				}
+			}
 			break;
 		}
 		case 'appsRender': {

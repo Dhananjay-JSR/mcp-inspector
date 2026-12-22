@@ -42,6 +42,9 @@ const OAUTH_FIXTURE_URL = `https://127.0.0.1:${OAUTH_FIXTURE_PORT}/mcp`;
 const TOKEN_FIXTURE_PORT = 3980;
 const TOKEN_FIXTURE_URL = `http://127.0.0.1:${TOKEN_FIXTURE_PORT}/mcp`;
 const TOKEN_SECRET = "dev-secret";
+const SKILLS_FIXTURE_PORT = 3982;
+const SKILLS_FIXTURE_URL = `http://127.0.0.1:${SKILLS_FIXTURE_PORT}/mcp`;
+const SKILLS_HTTP_SERVER = resolve(repo, "fixtures/skills-http/server.mjs");
 const OAUTH_DICE_SERVER = resolve(repo, "fixtures/oauth-dice/server.mjs");
 const TLS_ECHO_SERVER = resolve(repo, "src/test/fixtures/tls-echo-server.cjs");
 const TLS_DIR = resolve(repo, "src/test/fixtures/tls");
@@ -241,6 +244,16 @@ async function ensureTokenFixture() {
     log("starting token-auth HTTP fixture on", TOKEN_FIXTURE_PORT);
     await startFixture(
       [DICE_HTTP_SERVER, "--port", String(TOKEN_FIXTURE_PORT), "--token", TOKEN_SECRET],
+      /LISTENING/,
+    );
+  }
+}
+
+async function ensureSkillsFixture() {
+  if (!(await portOpen(SKILLS_FIXTURE_PORT))) {
+    log("starting MCP Skills HTTP fixture on", SKILLS_FIXTURE_PORT);
+    await startFixture(
+      [SKILLS_HTTP_SERVER, "--port", String(SKILLS_FIXTURE_PORT)],
       /LISTENING/,
     );
   }
@@ -779,6 +792,66 @@ try {
     }
     const status = await waitFrameText(form, "#status", /Not connected/, 15000);
     t.ok("status returns to disconnected", !!status.frame, status.text);
+  });
+
+  await ensureSkillsFixture();
+
+  await scenario("lists and reads MCP Skills", async (t) => {
+    const form = await leaveDisconnected();
+    await fillRemoteForm(form, { url: SKILLS_FIXTURE_URL, authMode: "static" });
+    const connected = await connectAndWait(form);
+    t.ok(
+      "connects to the skills server",
+      connected,
+      connected ? "" : await failureText(form),
+    );
+
+    const skills = await waitFrameText(form, "#skillsList", /dice-guide/, 10000);
+    t.ok(
+      "lists the server's skill",
+      !!skills.frame,
+      skills.text.replace(/\n/g, " ").slice(0, 120),
+    );
+    t.match("shows the skill description", skills.text, /How to use the dice tool/);
+    const count = await waitFrameText(form, "#skillsCount", /1 skill/, 5000);
+    t.ok("shows the skill count", !!count.frame, count.text);
+
+    const card = form.locator(".skill-card").filter({ hasText: "dice-guide" });
+    await card.getByRole("button", { name: "Read SKILL.md", exact: true }).click();
+    let manifestShown = false;
+    try {
+      await card
+        .locator(".skill-content")
+        .filter({ hasText: "# Dice Guide" })
+        .waitFor({ timeout: 10000 });
+      manifestShown = true;
+    } catch {}
+    const manifestText = await card.locator(".skill-content").innerText().catch(() => "");
+    t.ok("reads and verifies SKILL.md", manifestShown, manifestText.slice(0, 100));
+    t.match("SKILL.md contains the guide", manifestText, /Roll the dice/);
+
+    await card.getByRole("button", { name: "Read references/guide.md", exact: true }).click();
+    let referenceShown = false;
+    try {
+      await card
+        .locator(".skill-content")
+        .filter({ hasText: "Dice guide reference" })
+        .waitFor({ timeout: 10000 });
+      referenceShown = true;
+    } catch {}
+    const referenceText = await card.locator(".skill-content").innerText().catch(() => "");
+    t.ok("reads a skill reference file", referenceShown, referenceText.slice(0, 100));
+
+    await form.locator("#protocolToggle").click();
+    await form.locator("#protocolHierarchyButton").click().catch(() => {});
+    await page.waitForTimeout(800);
+    const protocol = await form.locator("#protocolList").innerText().catch(() => "");
+    t.match("protocol drawer records skills/list", protocol, /skills\/list/);
+    t.match("protocol drawer records the skill file read", protocol, /resources\/read/);
+    await form.locator("#protocolDrawer").getByRole("button", { name: "Close" }).click().catch(() => {});
+
+    await t.shot("skills");
+    await leaveDisconnected();
   });
 
   // --- Authentication ------------------------------------------------------
