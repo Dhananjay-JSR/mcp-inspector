@@ -17,13 +17,10 @@ permissions:
 
 jobs:
   build:
-    name: Build & Lint (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Build & Lint
+    # compile and lint output is identical on every OS, so run it once.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
 
     steps:
       - name: Checkout repository
@@ -140,9 +137,13 @@ jobs:
         run: xvfb-run -a yarn test:web
 
   e2e-web:
-    name: E2E click-through (web)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    name: E2E web (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - name: Checkout repository
@@ -151,7 +152,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -165,36 +166,47 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
 
-      - name: Install Chromium and a virtual display
+      - name: Install Chromium and a virtual display (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb
           npx playwright install --with-deps chromium
+
+      - name: Install Chromium (macOS/Windows)
+        if: runner.os != 'Linux'
+        run: npx playwright install chromium
 
       - name: Build the web extension
         run: yarn compile-web
 
       # Drives the real extension UI in Chromium: connect, run, render,
       # reuse an execution, inspect the protocol, and disconnect.
-      - name: Run web click-through
+      - name: Run web click-through (Linux)
+        if: runner.os == 'Linux'
         run: xvfb-run -a yarn e2e:web
+
+      - name: Run web click-through (macOS/Windows)
+        if: runner.os != 'Linux'
+        run: yarn e2e:web
 
       - name: Upload E2E screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-web-screenshots
-          path: /tmp/mcp-e2e/**
+          name: e2e-web-${{ matrix.os }}
+          path: ${{ runner.temp }}/mcp-e2e/**
           if-no-files-found: ignore
           retention-days: 7
 
   e2e-desktop:
-    name: E2E click-through (desktop)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # Desktop UI automation is newer and more environment-sensitive; report
-    # it but do not block the pipeline until it has proven stable.
-    continue-on-error: true
+    name: E2E desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - name: Checkout repository
@@ -203,7 +215,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -223,7 +235,8 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
 
-      - name: Install virtual display and VS Code libraries
+      - name: Install virtual display and VS Code libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libnss3 libgbm1 libxss1 libxtst6 || true
@@ -237,18 +250,28 @@ jobs:
         shell: bash
         run: |
           CODE_BIN="$(node -e "require('@vscode/test-electron').downloadAndUnzipVSCode('1.98.0').then(p => process.stdout.write(p))")"
+          if [[ "$CODE_BIN" == *.app ]]; then CODE_BIN="$CODE_BIN/Contents/MacOS/Code"; fi
           echo "E2E_CODE_BIN=$CODE_BIN" >> "$GITHUB_ENV"
           echo "Using VS Code binary: $CODE_BIN"
 
-      - name: Run desktop click-through
+      - name: Clear quarantine (macOS)
+        if: runner.os == 'macOS'
+        run: xattr -dr com.apple.quarantine .vscode-test || true
+
+      - name: Run desktop click-through (Linux)
+        if: runner.os == 'Linux'
         run: xvfb-run -a yarn e2e:desktop
+
+      - name: Run desktop click-through (macOS/Windows)
+        if: runner.os != 'Linux'
+        run: yarn e2e:desktop
 
       - name: Upload E2E screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-desktop-screenshots
-          path: /tmp/mcp-e2e/**
+          name: e2e-desktop-${{ matrix.os }}
+          path: ${{ runner.temp }}/mcp-e2e/**
           if-no-files-found: ignore
           retention-days: 7
 

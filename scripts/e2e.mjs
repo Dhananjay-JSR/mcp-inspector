@@ -13,6 +13,7 @@
 import { _electron as electron } from "playwright-core";
 import { chromium } from "playwright-core";
 import { existsSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 
@@ -24,7 +25,7 @@ const surface =
   (surfaceAt >= 0 ? process.argv[surfaceAt + 1] : undefined) ??
   (process.argv.includes("--desktop") ? "desktop" : "web");
 const keepGoing = process.argv.includes("--keep-going");
-const SHOTS = process.env.E2E_SHOTS ?? "/tmp/mcp-e2e";
+const SHOTS = process.env.E2E_SHOTS ?? resolve(tmpdir(), "mcp-e2e");
 
 const WEB_URL = process.env.E2E_URL ?? "http://localhost:3000";
 const HTTP_FIXTURE = process.env.E2E_FIXTURE ?? "http://127.0.0.1:3979/mcp";
