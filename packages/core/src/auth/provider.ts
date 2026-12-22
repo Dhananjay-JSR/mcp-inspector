@@ -11,6 +11,14 @@ export interface CallbackResult {
   code?: string;
   state?: string | null;
   error?: string;
+  /** RFC 9207 issuer from the authorization response, when sent. */
+  iss?: string;
+}
+
+/** The checked authorization code and the RFC 9207 issuer that came with it. */
+export interface CallbackCode {
+  code: string;
+  iss?: string;
 }
 
 /**
@@ -23,7 +31,7 @@ export interface OAuthCallback {
   waitForCode(
     expectedState: string | undefined,
     token?: CancellationToken,
-  ): Promise<string>;
+  ): Promise<CallbackCode>;
   close(): void;
 }
 

@@ -1,9 +1,9 @@
 import * as http from "node:http";
 import type { CancellationToken } from "../ports";
-import type { CallbackResult, OAuthCallback } from "./provider";
+import type { CallbackCode, CallbackResult, OAuthCallback } from "./provider";
 import { SecretStorageOAuthProvider, legacyOAuthStorageKey, oauthStorageKey, supportsOAuth } from "./provider";
 
-export type { CallbackResult, OAuthCallback } from "./provider";
+export type { CallbackCode, CallbackResult, OAuthCallback } from "./provider";
 export { SecretStorageOAuthProvider, supportsOAuth, oauthStorageKey, legacyOAuthStorageKey };
 
 const CALLBACK_PATH = "/callback";
@@ -61,8 +61,8 @@ export class OAuthCallbackServer implements OAuthCallback {
   waitForCode(
     expectedState: string | undefined,
     token?: CancellationToken,
-  ): Promise<string> {
-    return new Promise<string>((resolve, reject) => {
+  ): Promise<CallbackCode> {
+    return new Promise<CallbackCode>((resolve, reject) => {
       const cleanup = () => {
         if (this.timer) {
           clearTimeout(this.timer);
@@ -85,7 +85,7 @@ export class OAuthCallbackServer implements OAuthCallback {
           reject(new Error("Authorization state did not match"));
           return;
         }
-        resolve(result.code);
+        resolve({ code: result.code, iss: result.iss });
       };
 
       const cancellation = token?.onCancellationRequested(() => {
@@ -126,7 +126,8 @@ export class OAuthCallbackServer implements OAuthCallback {
 
     const code = url.searchParams.get("code") ?? undefined;
     const error = url.searchParams.get("error_description") ?? url.searchParams.get("error") ?? undefined;
-    this.result = { code, state: url.searchParams.get("state"), error };
+    const iss = url.searchParams.get("iss") ?? undefined;
+    this.result = { code, state: url.searchParams.get("state"), error, iss };
 
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",

@@ -9,7 +9,7 @@ import {
   oauthStorageKey,
   supportsOAuth,
 } from "@dhananjay-jsr/mcp-inspector-core/transport";
-import { WebOAuthCallback, withUsableCallbackRoute } from "../auth/oauth.web";
+import { WebOAuthCallback, callbackFromUri, withUsableCallbackRoute } from "../auth/oauth.web";
 
 class FakeSecretStorage implements vscode.SecretStorage {
   readonly values = new Map<string, string>();
@@ -65,7 +65,26 @@ suite("OAuth Test Suite", () => {
       const status = await hitCallback(url, "code=abc123&state=expected-state");
 
       assert.strictEqual(status, 200);
-      assert.strictEqual(await pending, "abc123");
+      assert.deepStrictEqual(await pending, { code: "abc123", iss: undefined });
+    } finally {
+      server.close();
+    }
+  });
+
+  test("callback server forwards the RFC 9207 issuer", async () => {
+    const server = new OAuthCallbackServer();
+    try {
+      const url = await server.start();
+      const pending = server.waitForCode("expected-state");
+      await hitCallback(
+        url,
+        "code=abc123&state=expected-state&iss=https%3A%2F%2Fmcp.example.com",
+      );
+
+      assert.deepStrictEqual(await pending, {
+        code: "abc123",
+        iss: "https://mcp.example.com",
+      });
     } finally {
       server.close();
     }
@@ -147,10 +166,43 @@ suite("OAuth Test Suite", () => {
       const pending = callback.waitForCode("state-1");
       callback.deliver({ code: "abc123", state: "state-1" });
 
-      assert.strictEqual(await pending, "abc123");
+      assert.deepStrictEqual(await pending, { code: "abc123", iss: undefined });
     } finally {
       callback.close();
     }
+  });
+
+  test("web callback forwards the RFC 9207 issuer", async () => {
+    const callback = new WebOAuthCallback();
+    try {
+      await callback.start();
+      const pending = callback.waitForCode("state-1");
+      callback.deliver({
+        code: "abc123",
+        state: "state-1",
+        iss: "https://mcp.example.com",
+      });
+
+      assert.deepStrictEqual(await pending, {
+        code: "abc123",
+        iss: "https://mcp.example.com",
+      });
+    } finally {
+      callback.close();
+    }
+  });
+
+  test("the URI handler callback parser keeps the RFC 9207 issuer", () => {
+    const uri = vscode.Uri.parse(
+      "vscode-insiders://DhananjaySenday.mcp--inspector/mcp-oauth-callback?code=abc123&state=state-1&iss=https%3A%2F%2Fmcp.notion.com",
+    );
+
+    assert.deepStrictEqual(callbackFromUri(uri), {
+      code: "abc123",
+      state: "state-1",
+      error: undefined,
+      iss: "https://mcp.notion.com",
+    });
   });
 
   test("web callback keeps the relay target out of the query string", async () => {
@@ -216,7 +268,7 @@ suite("OAuth Test Suite", () => {
       // Simulates an SSO redirect that lands before the connect flow listens.
       callback.deliver({ code: "early", state: "state-1" });
 
-      assert.strictEqual(await callback.waitForCode("state-1"), "early");
+      assert.deepStrictEqual(await callback.waitForCode("state-1"), { code: "early", iss: undefined });
     } finally {
       callback.close();
     }
@@ -308,7 +360,7 @@ suite("OAuth Test Suite", () => {
 
     const relayProvider = new SecretStorageOAuthProvider(secrets, serverUrl, {
       url: "https://relay.example/oauth/callback?target=https%3A%2F%2Fvscode.dev%2Fredirect",
-      waitForCode: async () => "code",
+      waitForCode: async () => ({ code: "code" }),
       close: () => {},
     });
 

@@ -269,7 +269,7 @@ export class MCPClient implements IMCPClient {
 
               // 2. Wait for the redirect to come back through the URI handler.
               onPhase?.("Waiting for sign-in in your browser…");
-              const code = await this.notifier.withProgress(
+              const { code, iss } = await this.notifier.withProgress(
                 "Waiting for MCP sign-in in your browser",
                 (token) => callback.waitForCode(provider.stateValue, token),
               );
@@ -277,7 +277,7 @@ export class MCPClient implements IMCPClient {
               // 3. Exchange the code at the auth server, then retry the relay with
               //    the bearer token as a plain header. The relay forwards it.
               onPhase?.("Exchanging authorization code…");
-              await auth(provider, { serverUrl, authorizationCode: code, fetchFn: authFetch });
+              await auth(provider, { serverUrl, authorizationCode: code, iss, fetchFn: authFetch });
               const tokens = await provider.tokens();
               if (!tokens?.access_token) {
                 throw new Error("Sign-in did not return an access token");
@@ -292,12 +292,12 @@ export class MCPClient implements IMCPClient {
 
             // Direct connection: the transport already opened the browser.
             onPhase?.("Waiting for sign-in in your browser…");
-            const code = await this.notifier.withProgress(
+            const { code, iss } = await this.notifier.withProgress(
               "Waiting for MCP sign-in in your browser",
               (token) => callback.waitForCode(provider.stateValue, token),
             );
             onPhase?.("Exchanging authorization code…");
-            await auth(provider, { serverUrl: target, authorizationCode: code });
+            await auth(provider, { serverUrl: target, authorizationCode: code, iss });
             onPhase?.("Retrying the connection…");
             return await attempt(transport, target, headers, provider);
           } catch (error) {
