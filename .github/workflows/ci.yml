@@ -196,6 +196,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
 
+    env:
+      # Exercise a real public OAuth-protected server on one runner. The flow
+      # stops at the provider's authorize URL, so no account is required.
+      E2E_REAL_OAUTH_URL: ${{ matrix.os == 'ubuntu-latest' && 'https://mcp.linear.app/mcp' || '' }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

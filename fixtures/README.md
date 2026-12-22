@@ -50,6 +50,30 @@ Then use **Remote (URL)** `http://127.0.0.1:3979/mcp`, **Static header / token**
 and `Authorization: Bearer dev-secret`. Without the header the server returns
 `401` with `WWW-Authenticate: Bearer`.
 
+## OAuth fixture
+
+`oauth-dice` serves the dice app over HTTPS with OAuth 2.1: protected-resource
+metadata, authorization-server metadata, dynamic client registration, an
+authorizing `/authorize` that redirects with a code, a `/token` endpoint that
+verifies PKCE S256, and refresh tokens. It reuses the test certificates in
+`src/test/fixtures/tls/` (the server cert covers `127.0.0.1`):
+
+```bash
+node fixtures/oauth-dice/server.mjs --port 3981
+```
+
+Connect with **Remote (URL)** `https://127.0.0.1:3981/mcp`, **Automatic (OAuth
+2.0 sign-in)**, and Certificate authority `src/test/fixtures/tls/ca.crt`.
+Without a token `/mcp` answers `401` with `WWW-Authenticate: Bearer
+resource_metadata="…"` so the inspector runs the real discovery and sign-in
+flow.
+
+`scripts/e2e.mjs --surface desktop` signs in against this fixture and checks
+token reuse; `--surface web` covers static bearer auth. Set
+`E2E_REAL_OAUTH_URL=https://mcp.linear.app/mcp` to also open the authorize URL
+of a real public OAuth-protected server (no account needed — the flow stops at
+the browser step).
+
 ## Run
 
 ```bash

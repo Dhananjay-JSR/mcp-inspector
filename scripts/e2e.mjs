@@ -12,10 +12,13 @@
  */
 import { _electron as electron } from "playwright-core";
 import { chromium } from "playwright-core";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawn } from "node:child_process";
+import net from "node:net";
+import http from "node:http";
+import https from "node:https";
 
 const repo = process.cwd();
 const surfaceFlag = process.argv.find((a) => a.startsWith("--surface="))?.split("=")[1];
@@ -31,6 +34,23 @@ const WEB_URL = process.env.E2E_URL ?? "http://localhost:3000";
 const HTTP_FIXTURE = process.env.E2E_FIXTURE ?? "http://127.0.0.1:3979/mcp";
 const DICE_STDIO = resolve(repo, "fixtures/good-dice/server.mjs");
 const BROKEN_STDIO = (name) => resolve(repo, "fixtures", name, "server.mjs");
+
+/* Auth fixtures */
+const DICE_HTTP_SERVER = resolve(repo, "fixtures/http-dice/server.mjs");
+const OAUTH_FIXTURE_PORT = 3981;
+const OAUTH_FIXTURE_URL = `https://127.0.0.1:${OAUTH_FIXTURE_PORT}/mcp`;
+const TOKEN_FIXTURE_PORT = 3980;
+const TOKEN_FIXTURE_URL = `http://127.0.0.1:${TOKEN_FIXTURE_PORT}/mcp`;
+const TOKEN_SECRET = "dev-secret";
+const OAUTH_DICE_SERVER = resolve(repo, "fixtures/oauth-dice/server.mjs");
+const TLS_ECHO_SERVER = resolve(repo, "src/test/fixtures/tls-echo-server.cjs");
+const TLS_DIR = resolve(repo, "src/test/fixtures/tls");
+const CA_CRT = resolve(TLS_DIR, "ca.crt");
+const SERVER_CRT = resolve(TLS_DIR, "server.crt");
+const SERVER_KEY = resolve(TLS_DIR, "server.key");
+const CLIENT_CRT = resolve(TLS_DIR, "client.crt");
+const CLIENT_KEY = resolve(TLS_DIR, "client.key");
+const REAL_OAUTH_URL = process.env.E2E_REAL_OAUTH_URL;
 
 const spawns = [];
 
@@ -172,6 +192,193 @@ async function waitFrameText(frame, selector, re, timeoutMs = 20000) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/* ---------------------------------------------------------------- fixtures */
+
+function portOpen(port, host = "127.0.0.1") {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host });
+    const finish = (open) => {
+      socket.destroy();
+      resolve(open);
+    };
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+    setTimeout(() => finish(false), 600);
+  });
+}
+
+function startFixture(args, ready, timeoutMs = 20000) {
+  const child = spawn(process.execPath, args, { cwd: repo, stdio: ["ignore", "pipe", "pipe"] });
+  spawns.push(child);
+  return new Promise((resolve, reject) => {
+    let out = "";
+    const timer = setTimeout(
+      () => reject(new Error(`fixture did not start: ${args[0]} ${out.slice(0, 160)}`)),
+      timeoutMs,
+    );
+    child.stdout.on("data", (data) => {
+      out += String(data);
+      const match = out.match(ready);
+      if (match) {
+        clearTimeout(timer);
+        resolve({ child, match });
+      }
+    });
+    child.stderr.on("data", (data) => {
+      out += String(data);
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      if (!out.match(ready)) reject(new Error(`fixture exited ${code}: ${out.slice(0, 160)}`));
+    });
+  });
+}
+
+async function ensureTokenFixture() {
+  if (!(await portOpen(TOKEN_FIXTURE_PORT))) {
+    log("starting token-auth HTTP fixture on", TOKEN_FIXTURE_PORT);
+    await startFixture(
+      [DICE_HTTP_SERVER, "--port", String(TOKEN_FIXTURE_PORT), "--token", TOKEN_SECRET],
+      /LISTENING/,
+    );
+  }
+}
+
+async function ensureOAuthFixture() {
+  if (!(await portOpen(OAUTH_FIXTURE_PORT))) {
+    log("starting OAuth 2.1 fixture on", OAUTH_FIXTURE_PORT);
+    await startFixture([OAUTH_DICE_SERVER, "--port", String(OAUTH_FIXTURE_PORT)], /LISTENING/);
+  }
+}
+
+/** Act as the user's browser: follow an authorize redirect to the loopback callback. */
+function browserVisit(url, depth = 0) {
+  return new Promise((resolve, reject) => {
+    if (depth > 5) return reject(new Error("too many redirects"));
+    const target = new URL(url);
+    const transport = target.protocol === "https:" ? https : http;
+    const request = transport.get(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: target.pathname + target.search,
+        rejectUnauthorized: false,
+        headers: { accept: "text/html" },
+      },
+      (response) => {
+        let body = "";
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () => {
+          if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+            resolve(browserVisit(new URL(response.headers.location, url).toString(), depth + 1));
+          } else {
+            resolve({ status: response.statusCode, body: body.slice(0, 400) });
+          }
+        });
+      },
+    );
+    request.on("error", reject);
+  });
+}
+
+/* ---------------------------------------------------------------- auth forms */
+
+/**
+ * Replace `shell.openExternal` in Electron main so the E2E can play the browser,
+ * and auto-confirm VS Code's native "open the external website?" dialog by
+ * answering its first button (Open).
+ */
+async function interceptExternalLinks() {
+  await app.evaluate(({ shell, dialog }) => {
+    globalThis.__e2eOpened = [];
+    shell.openExternal = async (url) => {
+      globalThis.__e2eOpened.push(String(url));
+      return true;
+    };
+
+    // Desktop VS Code routes this confirmation through a native dialog
+    // (Electron dialog.showMessageBox), which is not part of the page DOM.
+    const isExternalConfirm = (args) => /open the external website/i.test(JSON.stringify(args));
+
+    const originalAsync = dialog.showMessageBox.bind(dialog);
+    dialog.showMessageBox = (...args) => {
+      if (isExternalConfirm(args)) {
+        const callback = args[args.length - 1];
+        if (typeof callback === "function") {
+          callback(0, false);
+          return;
+        }
+        return Promise.resolve({ response: 0, checkboxChecked: false });
+      }
+      return originalAsync(...args);
+    };
+
+    const originalSync = dialog.showMessageBoxSync.bind(dialog);
+    dialog.showMessageBoxSync = (...args) => {
+      if (isExternalConfirm(args)) return 0;
+      return originalSync(...args);
+    };
+  });
+}
+
+const openedLinks = () => app.evaluate(() => globalThis.__e2eOpened ?? []);
+
+async function clearHeaderRows(form) {
+  for (let guard = 0; guard < 10; guard++) {
+    if (!(await form.locator("#headersList .remove-btn").count().catch(() => 0))) break;
+    await form.locator("#headersList .remove-btn").first().click();
+  }
+}
+
+async function addHeaderRow(form, name, value) {
+  await form.locator(".add-header-btn").click();
+  const row = form.locator("#headersList .header-row").last();
+  await row.locator("input").nth(0).fill(name);
+  await row.locator("input").nth(1).fill(value);
+}
+
+async function fillRemoteForm(form, { url, authMode = "oauth", headers, ca, cert, key }) {
+  await form.locator("#transportType").selectOption("remote");
+  await form.locator("#serverUrl").fill(url);
+  await form.locator("#authMode").selectOption(authMode);
+  await clearHeaderRows(form);
+  for (const [name, value] of headers ?? []) await addHeaderRow(form, name, value);
+  if (surface === "desktop") {
+    await form.locator("#tlsCaFile").fill(ca ?? "");
+    await form.locator("#tlsClientCertFile").fill(cert ?? "");
+    await form.locator("#tlsClientKeyFile").fill(key ?? "");
+  }
+}
+
+/** Disconnect if connected; leave the panel on the setup form. */
+async function leaveDisconnected() {
+  const form = await panel();
+  const label = await form.locator("#connectButton").innerText().catch(() => "");
+  if (/disconnect/i.test(label)) {
+    await form.locator("#connectButton").click();
+    await waitFrameText(form, "#status", /Not connected/, 15000);
+    await page.waitForTimeout(500);
+  }
+  return form;
+}
+
+/**
+ * Click Connect, then wait for the fresh "Connected" status. The tools list
+ * keeps stale DOM text after a disconnect, so it is not a reliable signal.
+ */
+async function connectAndWait(form, timeout = 45000) {
+  await form.locator("#connectButton").click();
+  const status = await waitFrameText(form, "#status", /Connected/, timeout);
+  return !!status.frame;
+}
+
+async function failureText(form) {
+  await form.locator("#errorCard").waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+  const card = (await form.locator("#errorCard").innerText().catch(() => "")).replace(/\s+/g, " ");
+  const details = (await form.locator("#errorCardDetails").textContent().catch(() => "")) ?? "";
+  return `${card} DETAILS: ${details}`.replace(/\s+/g, " ").slice(0, 260);
+}
+
 /* ---------------------------------------------------------------- driver */
 
 /**
@@ -274,6 +481,11 @@ try {
     if (!code) {
       throw new Error("Could not find a VS Code desktop binary; set E2E_CODE_BIN");
     }
+    // Start every run with fresh storage so OAuth has no cached token.
+    const profileDir = resolve(tmpdir(), "vsc-e2e-profile");
+    const extensionsDir = resolve(tmpdir(), "vsc-e2e-ext");
+    rmSync(profileDir, { recursive: true, force: true });
+    rmSync(extensionsDir, { recursive: true, force: true });
     log("launching desktop VS Code:", code);
     app = await electron.launch({
       executablePath: code,
@@ -293,6 +505,7 @@ try {
     });
     page = await app.firstWindow({ timeout: 60000 });
     await page.waitForTimeout(6000);
+    await interceptExternalLinks();
   }
 
   const { scenario, results } = makeRunner(page);
@@ -431,6 +644,182 @@ try {
     const status = await waitFrameText(form, "#status", /Not connected/, 15000);
     t.ok("status returns to disconnected", !!status.frame, status.text);
   });
+
+  // --- Authentication ------------------------------------------------------
+
+  await ensureTokenFixture();
+
+  await scenario("static token auth rejects a missing header and accepts the token", async (t) => {
+    const form = await leaveDisconnected();
+    await fillRemoteForm(form, { url: TOKEN_FIXTURE_URL, authMode: "static" });
+    await form.locator("#connectButton").click();
+
+    await form.locator("#errorCard").waitFor({ state: "visible", timeout: 25000 }).catch(() => {});
+    const denied = await form.locator("#errorCard").innerText().catch(() => "");
+    t.ok(
+      "a missing token shows an authentication error",
+      /authentication|authorization header|sign-in/i.test(denied),
+      denied.replace(/\n/g, " ").slice(0, 120),
+    );
+
+    await addHeaderRow(form, "Authorization", `Bearer ${TOKEN_SECRET}`);
+    const connected = await connectAndWait(form);
+    t.ok("connects with the Authorization header", connected);
+    const tools = await waitFrameText(form, "#toolsList", /roll_dice/, 5000);
+    t.ok("lists roll_dice", !!tools.frame);
+    await t.shot("auth-static-token");
+    await leaveDisconnected();
+  });
+
+  if (surface === "desktop") {
+    await ensureOAuthFixture();
+
+    await scenario("OAuth sign-in against an OAuth 2.1 server with a custom CA", async (t) => {
+      const form = await leaveDisconnected();
+      const before = (await openedLinks()).length;
+      await fillRemoteForm(form, { url: OAUTH_FIXTURE_URL, authMode: "oauth", ca: CA_CRT });
+      await form.locator("#connectButton").click();
+
+      let authUrl;
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        authUrl = (await openedLinks())
+          .slice(before)
+          .find((u) => u.startsWith(`https://127.0.0.1:${OAUTH_FIXTURE_PORT}/authorize`));
+        if (authUrl) break;
+        await page.waitForTimeout(400);
+      }
+      t.ok("the extension opens the authorization URL", !!authUrl, authUrl ? authUrl.slice(0, 70) + "…" : "");
+
+      if (authUrl) {
+        const params = new URL(authUrl).searchParams;
+        t.ok("requests an authorization code", params.get("response_type") === "code");
+        t.ok("uses PKCE S256", params.get("code_challenge_method") === "S256");
+        t.ok("sends a state value", Boolean(params.get("state")));
+
+        const visited = await browserVisit(authUrl);
+        t.ok(
+          "the callback confirms the sign-in",
+          visited.status === 200 && /Signed in/i.test(visited.body),
+          String(visited.status),
+        );
+
+        const connected = await waitFrameText(form, "#status", /Connected/, 30000);
+        t.ok("connected after sign-in", !!connected.frame, connected.text);
+        const tools = await waitFrameText(form, "#toolsList", /roll_dice/, 5000);
+        t.ok("lists roll_dice", !!tools.frame);
+      }
+      await t.shot("auth-oauth-connected");
+      await leaveDisconnected();
+    });
+
+    await scenario("OAuth reuses the saved token without a second browser sign-in", async (t) => {
+      const form = await leaveDisconnected();
+      const before = (await openedLinks()).length;
+      await fillRemoteForm(form, { url: OAUTH_FIXTURE_URL, authMode: "oauth", ca: CA_CRT });
+      const connected = await connectAndWait(form);
+      t.ok("connects with the stored token", connected);
+      const after = (await openedLinks()).length;
+      t.ok("no new browser prompt", after === before, `opened ${after - before} new URL(s)`);
+      await leaveDisconnected();
+    });
+
+    await scenario("TLS: connects with a custom CA and rejects without it", async (t) => {
+      let form = await leaveDisconnected();
+      const server = await startFixture(
+        [TLS_ECHO_SERVER, "--cert", SERVER_CRT, "--key", SERVER_KEY],
+        /PORT=(\d+)/,
+      );
+      const url = `https://127.0.0.1:${server.match[1]}/mcp`;
+      try {
+        await fillRemoteForm(form, { url, authMode: "static", ca: CA_CRT });
+        const connected = await connectAndWait(form);
+        t.ok(
+          "connects to the HTTPS server through the CA bundle",
+          connected,
+          connected ? "" : await failureText(form),
+        );
+        const tools = await waitFrameText(form, "#toolsList", /echo/, 5000);
+        t.ok("lists the echo tool", !!tools.frame);
+        await t.shot("auth-tls-ca");
+
+        form = await leaveDisconnected();
+        await fillRemoteForm(form, { url, authMode: "static", ca: "" });
+        await form.locator("#connectButton").click();
+        await form.locator("#errorCard").waitFor({ state: "visible", timeout: 25000 }).catch(() => {});
+        const denied = await form.locator("#errorCard").innerText().catch(() => "");
+        t.ok(
+          "rejects the self-signed server without the CA",
+          /TLS|certificate/i.test(denied),
+          denied.replace(/\n/g, " ").slice(0, 120),
+        );
+      } finally {
+        server.child.kill();
+      }
+    });
+
+    await scenario("mTLS: connects with a client certificate and rejects without one", async (t) => {
+      let form = await leaveDisconnected();
+      const server = await startFixture(
+        [TLS_ECHO_SERVER, "--cert", SERVER_CRT, "--key", SERVER_KEY, "--ca", CA_CRT],
+        /PORT=(\d+)/,
+      );
+      const url = `https://127.0.0.1:${server.match[1]}/mcp`;
+      try {
+        await fillRemoteForm(form, { url, authMode: "static", ca: CA_CRT, cert: CLIENT_CRT, key: CLIENT_KEY });
+        const connected = await connectAndWait(form);
+        t.ok(
+          "connects with the client certificate and key",
+          connected,
+          connected ? "" : await failureText(form),
+        );
+        const tools = await waitFrameText(form, "#toolsList", /echo/, 5000);
+        t.ok("lists the echo tool", !!tools.frame);
+        await t.shot("auth-mtls");
+
+        form = await leaveDisconnected();
+        await fillRemoteForm(form, { url, authMode: "static", ca: CA_CRT, cert: "", key: "" });
+        await form.locator("#connectButton").click();
+        await form.locator("#errorCard").waitFor({ state: "visible", timeout: 25000 }).catch(() => {});
+        const denied = await form.locator("#errorCard").innerText().catch(() => "");
+        t.ok(
+          "rejects the mTLS server without a client certificate",
+          /TLS|certificate|handshake/i.test(denied),
+          denied.replace(/\n/g, " ").slice(0, 120),
+        );
+      } finally {
+        server.child.kill();
+      }
+    });
+
+    if (REAL_OAUTH_URL) {
+      await scenario(`real OAuth server: ${new URL(REAL_OAUTH_URL).host}`, async (t) => {
+        const form = await leaveDisconnected();
+        const before = (await openedLinks()).length;
+        await fillRemoteForm(form, { url: REAL_OAUTH_URL, authMode: "oauth" });
+        await form.locator("#connectButton").click();
+
+        let authUrl;
+        const deadline = Date.now() + 45000;
+        while (Date.now() < deadline) {
+            authUrl = (await openedLinks()).slice(before).find((u) => {
+            try {
+              return new URL(u).protocol === "https:" && new URL(u).pathname.includes("authorize");
+            } catch {
+              return false;
+            }
+          });
+          if (authUrl) break;
+          await page.waitForTimeout(500);
+        }
+        t.ok("the real authorization URL opens", !!authUrl, authUrl ? authUrl.slice(0, 90) : "");
+        await t.shot("auth-real-oauth");
+        // Do not complete sign-in; cancel the pending request.
+        await form.locator("#connectButton").click().catch(() => {});
+        await page.waitForTimeout(800);
+      });
+    }
+  }
 
   const flat = results.flatMap((r) => r.steps);
   const failed = flat.filter((s) => !s.ok);
