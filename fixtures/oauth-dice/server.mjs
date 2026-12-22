@@ -96,6 +96,8 @@ const clients = new Map();
 const codes = new Map();
 const accessTokens = new Map();
 const refreshTokens = new Map();
+/** Grant types seen at /token, so tests can assert a real token refresh. */
+const grantLog = [];
 let nextId = 0;
 
 function randomToken() {
@@ -124,6 +126,23 @@ const server = createServer(
 
     const url = new URL(request.url, base());
     const path = url.pathname;
+
+    // Test hooks: expire every access token (refresh tokens stay valid) so the
+    // client has to run a real refresh_token grant, and read the grant log.
+    if (request.method === "POST" && path === "/__expire") {
+      const expired = accessTokens.size;
+      accessTokens.clear();
+      sendJson(response, 200, { expired });
+      return;
+    }
+    if (request.method === "GET" && path === "/__stats") {
+      sendJson(response, 200, {
+        grants: grantLog,
+        accessTokens: accessTokens.size,
+        refreshTokens: refreshTokens.size,
+      });
+      return;
+    }
 
     // RFC 9728 protected resource metadata. The SDK probes the path-scoped URL
     // first and the root URL as a fallback.
@@ -215,6 +234,7 @@ const server = createServer(
       void readBody(request).then((body) => {
         const form = new URLSearchParams(body);
         const grantType = form.get("grant_type");
+        grantLog.push(grantType);
 
         if (grantType === "authorization_code") {
           const code = form.get("code") ?? "";

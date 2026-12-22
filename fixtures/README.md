@@ -68,8 +68,11 @@ Without a token `/mcp` answers `401` with `WWW-Authenticate: Bearer
 resource_metadata="…"` so the inspector runs the real discovery and sign-in
 flow.
 
-`scripts/e2e.mjs --surface desktop` signs in against this fixture and checks
-token reuse; `--surface web` covers static bearer auth. Set
+`scripts/e2e.mjs --surface desktop` signs in against this fixture, expires the
+access token (`POST /__expire`), clicks Refresh so the client performs a real
+`refresh_token` grant (verified through `GET /__stats`), then runs the full
+flow: tool, execution, render, run & render, protocol. It also checks token
+reuse; `--surface web` covers static bearer auth. Set
 `E2E_REAL_OAUTH_URL=https://mcp.linear.app/mcp` to also open the authorize URL
 of a real public OAuth-protected server (no account needed — the flow stops at
 the browser step).

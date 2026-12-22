@@ -281,6 +281,35 @@ function browserVisit(url, depth = 0) {
   });
 }
 
+/** Call a test-only hook on the OAuth fixture (expire tokens, read grants). */
+function oauthFixture(method, path) {
+  return new Promise((resolve, reject) => {
+    const request = https.request(
+      {
+        hostname: "127.0.0.1",
+        port: OAUTH_FIXTURE_PORT,
+        path,
+        method,
+        rejectUnauthorized: false,
+        headers: { accept: "application/json" },
+      },
+      (response) => {
+        let body = "";
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
+
 /* ---------------------------------------------------------------- auth forms */
 
 /**
@@ -377,6 +406,65 @@ async function failureText(form) {
   const card = (await form.locator("#errorCard").innerText().catch(() => "")).replace(/\s+/g, " ");
   const details = (await form.locator("#errorCardDetails").textContent().catch(() => "")) ?? "";
   return `${card} DETAILS: ${details}`.replace(/\s+/g, " ").slice(0, 260);
+}
+
+/**
+ * The full user flow on an already connected session: run the tool, inspect the
+ * execution, render without context, render with the saved execution, run &
+ * render, and open the protocol drawer.
+ */
+async function runSignedInFlow(t, form) {
+  await form.getByRole("button", { name: "Render here" }).waitFor({ timeout: 20000 });
+
+  await form
+    .locator(".tool-container")
+    .filter({ hasText: "roll_dice" })
+    .getByRole("button", { name: "Run" })
+    .click();
+  const modal = await frameWith(page, "#toolFields");
+  if (!modal) throw new Error("tool modal did not open");
+  await modal.locator("#toolFields input").first().fill("8");
+  await modal.locator("#executeButton").click();
+  const executed = await waitFrameText(form, "#executionCount", /^\s*1\s*$/, 15000);
+  t.ok("runs a tool and records one execution", !!executed.frame, executed.text);
+  await modal.getByRole("button", { name: "Cancel" }).click().catch(() => {});
+  await page.waitForTimeout(500);
+
+  await form.locator("#executionsPanel").evaluate((el) => { el.open = true; });
+  await form.locator("#executionsList .execution").first().evaluate((el) => { el.open = true; }).catch(() => {});
+  await page.waitForTimeout(300);
+  const executions = await form.locator("#executionsList").innerText().catch(() => "");
+  t.match("execution lists the tool", executions, /roll_dice/);
+  t.match("execution records arguments and source", executions, /Arguments[\s\S]*Source:\s*manual/);
+
+  await form.getByRole("button", { name: "Render here" }).click();
+  const initial = await t.wait("#dice", /…|\?/, 25000);
+  t.ok("renders the app with no execution context", !!initial.frame, `dice=${initial.text}`);
+
+  const select = form.locator(".app-execution");
+  const options = await select.locator("option").allInnerTexts();
+  const saved = options.find((label) => /roll_dice/.test(label));
+  t.ok("saved execution offered as context", !!saved, saved);
+  await select.selectOption({ label: saved });
+  await form.getByRole("button", { name: "Render here" }).click();
+  const contextual = await t.wait("#dice", /🎲\s*\d+\s*\/\s*\d+/, 25000);
+  t.ok("renders the app with the saved execution", !!contextual.frame, `dice=${contextual.text}`);
+
+  await form.getByRole("button", { name: "Run & render" }).click();
+  await page.waitForTimeout(800);
+  await form.getByRole("button", { name: "Execute" }).click();
+  const second = await waitFrameText(form, "#executionCount", /^\s*2\s*$/, 15000);
+  t.ok("run & render records a second execution", !!second.frame, second.text);
+  await form.getByRole("button", { name: "Cancel" }).click().catch(() => {});
+  await page.waitForTimeout(400);
+
+  await form.locator("#protocolToggle").click();
+  await form.locator("#protocolHierarchyButton").click().catch(() => {});
+  await page.waitForTimeout(900);
+  const protocol = await form.locator("#protocolList").innerText().catch(() => "");
+  t.match("protocol drawer shows the traffic", protocol, /tool execution|app initialization|resource loading/i);
+  await form.locator("#protocolDrawer").getByRole("button", { name: "Close" }).click().catch(() => {});
+  await page.waitForTimeout(300);
 }
 
 /* ---------------------------------------------------------------- driver */
@@ -708,6 +796,36 @@ try {
         t.ok("connected after sign-in", !!connected.frame, connected.text);
         const tools = await waitFrameText(form, "#toolsList", /roll_dice/, 5000);
         t.ok("lists roll_dice", !!tools.frame);
+
+        // Let the access token expire, then Refresh. The client must run a real
+        // refresh_token grant (no browser), and the full flow must still work.
+        const statsBefore = await oauthFixture("GET", "/__stats");
+        await oauthFixture("POST", "/__expire");
+        const openedBeforeRefresh = (await openedLinks()).length;
+        await form.locator("#refreshButton").click();
+
+        let stats = statsBefore;
+        let refreshed = false;
+        const refreshDeadline = Date.now() + 20000;
+        while (Date.now() < refreshDeadline) {
+          stats = await oauthFixture("GET", "/__stats");
+          const count = (grants) => grants.filter((grant) => grant === "refresh_token").length;
+          if (count(stats.grants) > count(statsBefore.grants)) {
+            refreshed = true;
+            break;
+          }
+          await page.waitForTimeout(400);
+        }
+        t.ok(
+          "the expired access token is refreshed with a refresh_token grant",
+          refreshed,
+          JSON.stringify(stats.grants),
+        );
+        t.ok("the refresh needs no new browser prompt", (await openedLinks()).length === openedBeforeRefresh);
+        const relisted = await waitFrameText(form, "#toolsList", /roll_dice/, 15000);
+        t.ok("tools are listed again after the refresh", !!relisted.frame);
+
+        await runSignedInFlow(t, form);
       }
       await t.shot("auth-oauth-connected");
       await leaveDisconnected();
