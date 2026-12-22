@@ -331,7 +331,13 @@ async function interceptExternalLinks() {
     const isExternalConfirm = (args) => /open the external website/i.test(JSON.stringify(args));
     const record = (args) => {
       try {
-        globalThis.__e2eDialogs.push(JSON.stringify(args).slice(0, 200));
+        const options = args.find((a) => a && typeof a === "object" && "message" in a) ?? {};
+        globalThis.__e2eDialogs.push({
+          type: options.type,
+          message: String(options.message ?? "").slice(0, 160),
+          detail: String(options.detail ?? "").slice(0, 120),
+          buttons: options.buttons,
+        });
       } catch {}
     };
 
