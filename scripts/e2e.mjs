@@ -211,9 +211,11 @@ function startFixture(args, ready, timeoutMs = 20000) {
   const child = spawn(process.execPath, args, { cwd: repo, stdio: ["ignore", "pipe", "pipe"] });
   spawns.push(child);
   return new Promise((resolve, reject) => {
+    // Only match on the fixture's output; never embed it in error messages,
+    // which would copy process output into logs.
     let out = "";
     const timer = setTimeout(
-      () => reject(new Error(`fixture did not start: ${args[0]} ${out.slice(0, 160)}`)),
+      () => reject(new Error(`fixture did not start: ${args[0]}`)),
       timeoutMs,
     );
     child.stdout.on("data", (data) => {
@@ -229,7 +231,7 @@ function startFixture(args, ready, timeoutMs = 20000) {
     });
     child.once("exit", (code) => {
       clearTimeout(timer);
-      if (!out.match(ready)) reject(new Error(`fixture exited ${code}: ${out.slice(0, 160)}`));
+      if (!out.match(ready)) reject(new Error(`fixture exited ${code}`));
     });
   });
 }
