@@ -32,7 +32,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "mkdir -p dist && yarn vsce package --out \"dist/mcp-inspector-${nextRelease.version}.vsix\"",
+        "prepareCmd": "if grep -Fq '[secure]' CHANGELOG.md; then echo 'CHANGELOG contains the [secure] placeholder; refusing to publish' >&2; exit 1; fi && mkdir -p dist && yarn vsce package --out \"dist/mcp-inspector-${nextRelease.version}.vsix\"",
         "publishCmd": "if [ \"$VSCE_PUBLISH\" = \"true\" ]; then yarn vsce publish --oidc --packagePath \"dist/mcp-inspector-${nextRelease.version}.vsix\"; elif [ -n \"$VSCE_PAT\" ]; then yarn vsce publish --packagePath \"dist/mcp-inspector-${nextRelease.version}.vsix\"; else echo 'Marketplace publishing is not configured, skipping'; fi"
       }
     ],
