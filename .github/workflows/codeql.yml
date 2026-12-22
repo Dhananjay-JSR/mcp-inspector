@@ -3,8 +3,24 @@ name: CodeQL
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+      - "README.md"
+      - "WEB.md"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "docs/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+      - "README.md"
+      - "WEB.md"
+      - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
+      - "docs/**"
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
