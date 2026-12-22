@@ -179,9 +179,14 @@ function clearTlsFile(field) {
 	}
 }
 
+let tlsSaveTimer = null;
+
 function tlsChanged() {
 	saveState();
-	send('saveTlsConfig', getTlsConfig());
+	// Debounce: saving each keystroke/blur round-trips through settings, and
+	// the echoed tlsConfig could overwrite fields edited in the meantime.
+	clearTimeout(tlsSaveTimer);
+	tlsSaveTimer = setTimeout(() => send('saveTlsConfig', getTlsConfig()), 250);
 }
 
 function errorTitle(kind) {
