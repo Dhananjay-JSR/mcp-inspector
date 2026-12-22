@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
+import { fileURLToPath } from "node:url";
 
 const VIEW = new URL("../good-dice/view.html", import.meta.url);
 const UI_URI = "ui://dice/view.html";
@@ -110,8 +111,8 @@ function pkceChallenge(verifier) {
 
 const server = createServer(
   {
-    key: readFileSync(arg("key", new URL("server.key", TLS).pathname)),
-    cert: readFileSync(arg("cert", new URL("server.crt", TLS).pathname)),
+    key: readFileSync(arg("key", fileURLToPath(new URL("server.key", TLS)))),
+    cert: readFileSync(arg("cert", fileURLToPath(new URL("server.crt", TLS)))),
   },
   (request, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");

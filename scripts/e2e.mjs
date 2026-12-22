@@ -352,6 +352,25 @@ async function interceptExternalLinks() {
 
 const openedLinks = () => app.evaluate(() => globalThis.__e2eOpened ?? []);
 
+/**
+ * Some desktop builds render the external-link confirmation as an HTML dialog
+ * in the workbench (rather than the native Electron one). Click Open there.
+ */
+async function confirmExternalWebsite() {
+  for (const frame of page.frames()) {
+    const dialog = frame
+      .locator(".monaco-dialog-box")
+      .filter({ hasText: /open the external website/i });
+    if (!(await dialog.count().catch(() => 0))) continue;
+    const open = dialog.getByRole("button", { name: "Open", exact: true });
+    if (await open.count().catch(() => 0)) {
+      await open.first().click().catch(() => {});
+      return true;
+    }
+  }
+  return false;
+}
+
 async function clearHeaderRows(form) {
   for (let guard = 0; guard < 10; guard++) {
     if (!(await form.locator("#headersList .remove-btn").count().catch(() => 0))) break;
@@ -771,6 +790,7 @@ try {
       let authUrl;
       const deadline = Date.now() + 30000;
       while (Date.now() < deadline) {
+        await confirmExternalWebsite();
         authUrl = (await openedLinks())
           .slice(before)
           .find((u) => u.startsWith(`https://127.0.0.1:${OAUTH_FIXTURE_PORT}/authorize`));
@@ -920,7 +940,8 @@ try {
         let authUrl;
         const deadline = Date.now() + 45000;
         while (Date.now() < deadline) {
-            authUrl = (await openedLinks()).slice(before).find((u) => {
+          await confirmExternalWebsite();
+          authUrl = (await openedLinks()).slice(before).find((u) => {
             try {
               return new URL(u).protocol === "https:" && new URL(u).pathname.includes("authorize");
             } catch {

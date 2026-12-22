@@ -176,6 +176,8 @@ jobs:
       # Drives the real extension UI in Chromium: connect, run, render,
       # reuse an execution, inspect the protocol, and disconnect.
       - name: Run web click-through
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/mcp-e2e
         run: xvfb-run -a yarn e2e:web
 
       - name: Upload E2E screenshots
@@ -253,10 +255,14 @@ jobs:
 
       - name: Run desktop click-through (Linux)
         if: runner.os == 'Linux'
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/mcp-e2e
         run: xvfb-run -a yarn e2e:desktop
 
       - name: Run desktop click-through (macOS/Windows)
         if: runner.os != 'Linux'
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/mcp-e2e
         run: yarn e2e:desktop
 
       - name: Upload E2E screenshots
