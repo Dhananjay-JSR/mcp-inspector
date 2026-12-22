@@ -325,6 +325,15 @@ dd {
 	fill: var(--color-accent);
 }
 
+.trace-halo {
+	fill: none;
+	stroke: var(--color-accent);
+	stroke-width: calc(var(--stroke-icon) * 0.8);
+	opacity: 0;
+	transform-box: fill-box;
+	transform-origin: center;
+}
+
 .trace-view {
 	fill: var(--color-surface);
 	stroke: var(--color-border);
@@ -348,21 +357,7 @@ dd {
 
 .trace-draw {
 	stroke-dasharray: 1;
-	stroke-dashoffset: 1;
-	animation: trace-draw var(--duration-draw) var(--ease-out) forwards;
-}
-
-@keyframes trace-draw {
-	to {
-		stroke-dashoffset: 0;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.trace-draw {
-		animation: none;
-		stroke-dashoffset: 0;
-	}
+	stroke-dashoffset: 0;
 }
 
 /* ---------- sections ---------- */
@@ -1098,12 +1093,20 @@ dd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	*,
-	*::before,
-	*::after {
-		scroll-behavior: auto !important;
-		transition-duration: 0.001ms !important;
-		animation-duration: 0.001ms !important;
-		animation-iteration-count: 1 !important;
+	html {
+		scroll-behavior: auto;
+	}
+
+	.trace-halo {
+		display: none;
+	}
+
+	.trace-draw {
+		stroke-dasharray: none;
+		stroke-dashoffset: 0;
+	}
+
+	.btn:active {
+		transform: none;
 	}
 }

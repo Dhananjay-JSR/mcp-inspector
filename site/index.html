@@ -11,6 +11,7 @@
 	<link rel="icon" href="assets/icon-black.png" type="image/png">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 	<link rel="stylesheet" href="tokens.css">
 	<link rel="stylesheet" href="styles.css">
@@ -118,6 +119,7 @@
 					<!-- tools/call -->
 					<text class="trace-method trace-method-signal" x="28" y="232">tools/call</text>
 					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 118 238 H 322" marker-end="url(#arrow-signal)"/>
+					<circle class="trace-halo" cx="118" cy="238" r="9"/>
 					<circle class="trace-node-signal" cx="118" cy="238" r="5"/>
 					<text class="trace-note trace-note-signal" x="392" y="234">sides: 6</text>
 					<text class="trace-note" x="392" y="252">→ { value: 4 }</text>
@@ -245,30 +247,30 @@
 					<rect class="trace-panel" x="1" y="1" width="558" height="418" rx="12"/>
 					<rect class="trace-grid" x="2" y="2" width="556" height="416" rx="11" fill="url(#wire-grid)"/>
 
-					<rect class="life-node" x="32" y="56" width="142" height="58" rx="6"/>
-					<text class="life-node-title" x="46" y="83">HOST</text>
-					<text class="trace-note" x="46" y="100">VS Code panel</text>
+					<rect class="life-node" x="32" y="48" width="150" height="64" rx="6"/>
+					<text class="life-node-title" x="46" y="76">HOST</text>
+					<text class="trace-note" x="46" y="94">VS Code panel</text>
 
-					<rect class="life-node" x="32" y="296" width="142" height="58" rx="6"/>
-					<text class="life-node-title" x="46" y="323">SERVER</text>
-					<text class="trace-note" x="46" y="340">MCP endpoint</text>
+					<rect class="life-node life-node-signal" x="356" y="48" width="172" height="64" rx="6"/>
+					<text class="life-node-title" x="370" y="76">VIEW</text>
+					<text class="trace-note trace-note-signal" x="370" y="94">ui://dice/view.html</text>
 
-					<rect class="life-node life-node-signal" x="356" y="176" width="162" height="58" rx="6"/>
-					<text class="life-node-title" x="370" y="203">VIEW</text>
-					<text class="trace-note trace-note-signal" x="370" y="220">ui://dice/view.html</text>
+					<rect class="life-node" x="32" y="300" width="150" height="64" rx="6"/>
+					<text class="life-node-title" x="46" y="328">SERVER</text>
+					<text class="trace-note" x="46" y="346">MCP endpoint</text>
 
-					<path class="trace-path trace-draw" pathLength="1" d="M 186 84 H 400 V 166" marker-end="url(#arrow-ink)"/>
-					<text class="life-label" x="206" y="74">ui/initialize</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 186 70 H 344" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="206" y="58">ui/initialize</text>
 
-					<path class="trace-path trace-draw" pathLength="1" d="M 186 318 H 430 V 244" marker-end="url(#arrow-ink)"/>
-					<text class="life-label" x="208" y="308">tools/call</text>
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 346 94 H 186" marker-end="url(#arrow-signal)"/>
+					<text class="life-label life-label-signal" x="206" y="132">ui/notifications/tool-result</text>
 
-					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 430 166 V 112 H 186" marker-end="url(#arrow-signal)"/>
-					<text class="life-label life-label-signal" x="250" y="102">ui/notifications/tool-result</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 184 332 H 442 V 120" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="218" y="320">tools/call</text>
 
-					<path class="trace-path trace-draw" pathLength="1" d="M 532 206 H 548"/>
-					<text class="trace-note" x="372" y="278">size-changed → host</text>
-					<circle class="trace-node-signal" cx="390" cy="272" r="4"/>
+					<circle class="trace-halo" cx="176" cy="160" r="8"/>
+					<circle class="trace-node-signal" cx="176" cy="160" r="4"/>
+					<text class="trace-note" x="190" y="165">size-changed → host</text>
 				</svg>
 				<figcaption>App lifecycle as it appears in the protocol drawer.</figcaption>
 			</figure>
@@ -304,28 +306,28 @@
 					<rect class="trace-panel" x="1" y="1" width="558" height="358" rx="12"/>
 					<rect class="trace-grid" x="2" y="2" width="556" height="356" rx="11" fill="url(#wire-grid)"/>
 
-					<rect class="life-node" x="28" y="138" width="142" height="72" rx="6"/>
-					<text class="life-node-title" x="42" y="168">BROWSER</text>
-					<text class="trace-note" x="42" y="186">vscode.dev</text>
+					<text class="trace-note" x="28" y="40">choose direct or relayed</text>
+					<text class="trace-note" x="396" y="40">SSE · Streamable HTTP</text>
 
-					<rect class="life-node life-node-signal" x="214" y="142" width="132" height="64" rx="6"/>
-					<text class="life-node-title" x="228" y="170">RELAY</text>
-					<text class="trace-note trace-note-signal" x="228" y="188">CORS + OAuth</text>
+					<path class="relay-blocked" d="M 99 176 V 236 H 464 V 182" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="178" y="222">direct: browser must allow origin</text>
+					<text class="trace-note" x="178" y="262">relay is offered on a CORS failure</text>
 
-					<rect class="life-node" x="396" y="138" width="136" height="72" rx="6"/>
-					<text class="life-node-title" x="410" y="168">SERVER</text>
-					<text class="trace-note" x="410" y="186">MCP endpoint</text>
+					<rect class="life-node" x="28" y="112" width="142" height="64" rx="6"/>
+					<text class="life-node-title" x="42" y="140">BROWSER</text>
+					<text class="trace-note" x="42" y="158">vscode.dev</text>
 
-					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 172 162 H 204" marker-end="url(#arrow-signal)"/>
-					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 348 162 H 388" marker-end="url(#arrow-signal)"/>
-					<text class="life-label life-label-signal" x="188" y="230">/auth · /mcp</text>
+					<rect class="life-node life-node-signal" x="214" y="112" width="132" height="64" rx="6"/>
+					<text class="life-node-title" x="228" y="140">RELAY</text>
+					<text class="trace-note trace-note-signal" x="228" y="158">CORS + OAuth</text>
 
-					<path class="relay-blocked" d="M 170 188 H 388" marker-end="url(#arrow-ink)"/>
-					<text class="life-label" x="208" y="270">direct: browser must allow origin</text>
-					<text class="trace-note" x="208" y="290">relay is offered on a CORS failure</text>
+					<rect class="life-node" x="396" y="112" width="136" height="64" rx="6"/>
+					<text class="life-node-title" x="410" y="140">SERVER</text>
+					<text class="trace-note" x="410" y="158">MCP endpoint</text>
 
-					<text class="trace-note" x="28" y="42">choose direct or relayed</text>
-					<text class="trace-note" x="416" y="42">SSE · Streamable HTTP</text>
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 174 144 H 208" marker-end="url(#arrow-signal)"/>
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 350 144 H 390" marker-end="url(#arrow-signal)"/>
+					<text class="life-label life-label-signal" x="184" y="204">/auth · /mcp</text>
 				</svg>
 				<figcaption>Same inspector in vscode.dev and github.dev; relay only when the browser origin is blocked.</figcaption>
 			</figure>
@@ -406,5 +408,8 @@
 			<a href="https://dhananjaay.dev">Dhananjaay.dev</a>
 		</nav>
 	</footer>
+	<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" defer></script>
+	<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" defer></script>
+	<script src="site.js" defer></script>
 </body>
 </html>
