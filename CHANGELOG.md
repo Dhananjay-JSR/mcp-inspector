@@ -1,3 +1,9 @@
+## [1.0.4](https://github.com/Dhananjay-JSR/mcp-inspector/compare/v1.0.3...v1.0.4) (2026-12-22)
+
+### Bug Fixes
+
+* forward RFC 9207 issuer from OAuth callbacks ([#74](https://github.com/Dhananjay-JSR/mcp-inspector/issues/74)) ([b5f29cd](https://github.com/Dhananjay-JSR/mcp-inspector/commit/b5f29cd36e99610643766f14f0b06072bc9f1f77))
+
 ## [1.0.3](https://github.com/Dhananjay-JSR/mcp-inspector/compare/v1.0.2...v1.0.3) (2026-12-22)
 
 ### Bug Fixes
