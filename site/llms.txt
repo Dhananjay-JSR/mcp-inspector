@@ -1,0 +1,32 @@
+# MCP Inspector
+
+> MCP Inspector is an open-source VS Code extension and headless CLI for inspecting, debugging and testing MCP (Model Context Protocol) servers and MCP Apps.
+
+## Overview
+
+- Connects to local STDIO MCP servers and remote Streamable HTTP or SSE servers.
+- Lists tools and input schemas and runs tools with typed or raw JSON arguments.
+- Lists MCP Apps, runs preflight checks, and renders Views with optional execution context.
+- Supports OAuth 2.1 sign-in on desktop and VS Code for the Web, plus static authorization headers, private CA bundles and mutual TLS on desktop.
+- Shows execution history and the actual MCP JSON-RPC protocol traffic.
+- Includes a headless CLI (`mcp-inspector`) for CI and agents.
+
+## Links
+
+- [Landing page](https://dhananjay-jsr.github.io/mcp-inspector/)
+- [GitHub repository](https://github.com/Dhananjay-JSR/mcp-inspector)
+- [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector)
+- [Documentation](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/README.md)
+- [VS Code for the Web guide](https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/WEB.md)
+- [Releases](https://github.com/Dhananjay-JSR/mcp-inspector/releases)
+- [Issues](https://github.com/Dhananjay-JSR/mcp-inspector/issues)
+
+## Install
+
+Install MCP Inspector from the Visual Studio Marketplace, or download the latest `.vsix` from GitHub Releases.
+
+For CLI install instructions, see [For agents and CI](https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci).
+
+## License
+
+MIT
