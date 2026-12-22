@@ -441,5 +441,9 @@ try {
 } finally {
   await app?.close().catch(() => {});
   await browser?.close().catch(() => {});
-  for (const c of spawns) c.kill().catch(() => {});
+  for (const c of spawns) {
+    try {
+      c.kill();
+    } catch {}
+  }
 }
