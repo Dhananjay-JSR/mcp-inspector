@@ -320,6 +320,7 @@ function oauthFixture(method, path) {
 async function interceptExternalLinks() {
   await app.evaluate(({ shell, dialog }) => {
     globalThis.__e2eOpened = [];
+    globalThis.__e2eDialogs = [];
     shell.openExternal = async (url) => {
       globalThis.__e2eOpened.push(String(url));
       return true;
@@ -328,9 +329,15 @@ async function interceptExternalLinks() {
     // Desktop VS Code routes this confirmation through a native dialog
     // (Electron dialog.showMessageBox), which is not part of the page DOM.
     const isExternalConfirm = (args) => /open the external website/i.test(JSON.stringify(args));
+    const record = (args) => {
+      try {
+        globalThis.__e2eDialogs.push(JSON.stringify(args).slice(0, 200));
+      } catch {}
+    };
 
     const originalAsync = dialog.showMessageBox.bind(dialog);
     dialog.showMessageBox = (...args) => {
+      record(args);
       if (isExternalConfirm(args)) {
         const callback = args[args.length - 1];
         if (typeof callback === "function") {
@@ -344,6 +351,7 @@ async function interceptExternalLinks() {
 
     const originalSync = dialog.showMessageBoxSync.bind(dialog);
     dialog.showMessageBoxSync = (...args) => {
+      record(args);
       if (isExternalConfirm(args)) return 0;
       return originalSync(...args);
     };
@@ -798,6 +806,14 @@ try {
         await page.waitForTimeout(400);
       }
       t.ok("the extension opens the authorization URL", !!authUrl, authUrl ? authUrl.slice(0, 70) + "…" : "");
+      if (!authUrl) {
+        const diag = await app
+          .evaluate(() => ({ opened: globalThis.__e2eOpened, dialogs: globalThis.__e2eDialogs }))
+          .catch((e) => ({ error: String(e) }));
+        const stats = await oauthFixture("GET", "/__stats").catch((e) => ({ error: String(e) }));
+        const status = await form.locator("#status").innerText().catch(() => "?");
+        log("OAuth debug:", JSON.stringify({ status, diag, stats }).slice(0, 1500));
+      }
 
       if (authUrl) {
         const params = new URL(authUrl).searchParams;

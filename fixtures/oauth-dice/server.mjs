@@ -139,6 +139,7 @@ const server = createServer(
     if (request.method === "GET" && path === "/__stats") {
       sendJson(response, 200, {
         grants: grantLog,
+        clients: clients.size,
         accessTokens: accessTokens.size,
         refreshTokens: refreshTokens.size,
       });
