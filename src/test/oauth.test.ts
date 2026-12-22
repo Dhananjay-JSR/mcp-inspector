@@ -346,6 +346,33 @@ suite("OAuth Test Suite", () => {
     secrets.dispose();
   });
 
+  test("provider round-trips discovery state through SecretStorage", async () => {
+    const secrets = new FakeSecretStorage();
+    const provider = new SecretStorageOAuthProvider(
+      secrets,
+      new URL("https://mcp.example.com/mcp"),
+      new OAuthCallbackServer(),
+    );
+    const discovery = {
+      authorizationServerUrl: "https://mcp.example.com",
+      authorizationServerMetadata: {
+        issuer: "https://mcp.example.com",
+        authorization_endpoint: "https://mcp.example.com/authorize",
+        token_endpoint: "https://mcp.example.com/token",
+        response_types_supported: ["code"],
+      },
+    };
+
+    await provider.saveDiscoveryState(discovery);
+    assert.deepStrictEqual(await provider.discoveryState(), discovery);
+    assert.ok(
+      secrets.values.has(oauthStorageKey(new URL("https://mcp.example.com/mcp"))),
+      "discovery state should share the server's secret entry",
+    );
+
+    secrets.dispose();
+  });
+
   test("provider re-registers when the callback URL changes", async () => {
     const secrets = new FakeSecretStorage();
     const serverUrl = new URL("https://mcp.example.com/mcp");
@@ -582,8 +609,12 @@ suite("OAuth Test Suite", () => {
     assert.deepStrictEqual(await provider.tokens(), TOKENS);
     await assert.rejects(provider.codeVerifier(), /No PKCE verifier saved/);
 
-    // Discovery is cached by the SDK, not by the provider, so this is a no-op.
+    const discovery = { authorizationServerUrl: "https://mcp.example.com" };
+    await provider.saveDiscoveryState(discovery);
+    assert.deepStrictEqual(await provider.discoveryState(), discovery);
+
     await provider.invalidateCredentials("discovery");
+    assert.strictEqual(await provider.discoveryState(), undefined);
     assert.deepStrictEqual(await provider.tokens(), TOKENS);
 
     secrets.dispose();
