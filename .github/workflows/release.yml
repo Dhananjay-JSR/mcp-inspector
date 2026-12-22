@@ -51,19 +51,33 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
 
-      - name: Configure git author
+      - name: Author release commits as Dhananjay-JSR
+        # semantic-release sets GIT_AUTHOR_* to semantic-release-bot. Setting
+        # those env vars ourselves would make its secret filter mask
+        # "Dhananjay-JSR" in release note URLs, because env names containing
+        # "auth" are treated as secrets. Wrap git so commits and tags use the
+        # real author without exposing that name in semantic-release's env.
         run: |
-          git config user.name "Dhananjay-JSR"
-          git config user.email "ajaysenday@gmail.com"
+          real_git="$(command -v git)"
+          wrapper_dir="$RUNNER_TEMP/git-author"
+          mkdir -p "$wrapper_dir"
+          cat > "$wrapper_dir/git" <<EOF
+          #!/usr/bin/env bash
+          export GIT_AUTHOR_NAME="Dhananjay-JSR"
+          export GIT_AUTHOR_EMAIL="ajaysenday@gmail.com"
+          export GIT_COMMITTER_NAME="Dhananjay-JSR"
+          export GIT_COMMITTER_EMAIL="ajaysenday@gmail.com"
+          exec "$real_git" "\$@"
+          EOF
+          chmod +x "$wrapper_dir/git"
+          echo "$wrapper_dir" >> "$GITHUB_PATH"
 
       - name: Create release
         # Invoke semantic-release directly instead of through yarn. Yarn exports
         # package.json fields such as npm_package_keywords_* into the
         # environment, and semantic-release treats any env name containing
         # "key" (or "auth") as a secret, masking words like "inspector" and
-        # "tools" in the generated changelog and release notes. GIT_AUTHOR_*
-        # env vars would trigger the same masking, so git config sets the
-        # author instead.
+        # "tools" in the generated changelog and release notes.
         run: node node_modules/semantic-release/bin/semantic-release.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
