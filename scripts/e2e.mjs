@@ -989,6 +989,14 @@ try {
           await page.waitForTimeout(500);
         }
         t.ok("the real authorization URL opens", !!authUrl, authUrl ? authUrl.slice(0, 90) : "");
+        if (!authUrl) {
+          const diag = await app
+            .evaluate(() => ({ opened: globalThis.__e2eOpened, dialogs: globalThis.__e2eDialogs }))
+            .catch((e) => ({ error: String(e) }));
+          const status = await form.locator("#status").innerText().catch(() => "?");
+          const err = await failureText(form);
+          log("Real OAuth debug:", JSON.stringify({ status, err, diag }).slice(0, 1500));
+        }
         await t.shot("auth-real-oauth");
         // Do not complete sign-in; cancel the pending request.
         await form.locator("#connectButton").click().catch(() => {});
