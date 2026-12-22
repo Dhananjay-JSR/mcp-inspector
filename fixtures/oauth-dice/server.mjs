@@ -178,6 +178,7 @@ const server = createServer(
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
         token_endpoint_auth_methods_supported: ["none"],
+        authorization_response_iss_parameter_supported: true,
         scopes_supported: ["mcp"],
       });
       return;
@@ -240,6 +241,9 @@ const server = createServer(
       const target = new URL(redirectUri);
       target.searchParams.set("code", code);
       if (state) target.searchParams.set("state", state);
+      // RFC 9207: the metadata advertises iss parameter support, so every
+      // authorization response carries the issuer identifier.
+      target.searchParams.set("iss", base());
       response.writeHead(302, { Location: target.toString() }).end();
       return;
     }

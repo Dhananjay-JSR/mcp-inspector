@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import type { CallbackResult, CancellationToken, OAuthCallback } from "@dhananjay-jsr/mcp-inspector-core";
+import type { CallbackCode, CallbackResult, CancellationToken, OAuthCallback } from "@dhananjay-jsr/mcp-inspector-core";
 import { SecretStorageOAuthProvider, supportsOAuth } from "@dhananjay-jsr/mcp-inspector-core";
 
-export type { CallbackResult, OAuthCallback } from "@dhananjay-jsr/mcp-inspector-core";
+export type { CallbackCode, CallbackResult, OAuthCallback } from "@dhananjay-jsr/mcp-inspector-core";
 export { SecretStorageOAuthProvider, supportsOAuth };
 
 const CALLBACK_PATH = "/mcp-oauth-callback";
@@ -25,6 +25,20 @@ interface PendingFlow {
  * in vscode.dev/Codespaces `asExternalUri` turns the same URI into an HTTPS
  * URL that VS Code routes back to the extension host.
  */
+export function callbackFromUri(uri: vscode.Uri): CallbackResult {
+  const params = new URLSearchParams(uri.query);
+  const states = params.getAll("state");
+  return {
+    code: params.get("code") ?? undefined,
+    state: states.length > 0 ? states[states.length - 1] : null,
+    error:
+      params.get("error_description") ??
+      params.get("error") ??
+      undefined,
+    iss: params.get("iss") ?? undefined,
+  };
+}
+
 export function registerWebOAuthHandler(): vscode.Disposable {
   return vscode.window.registerUriHandler({
     handleUri(uri: vscode.Uri): void {
@@ -32,16 +46,8 @@ export function registerWebOAuthHandler(): vscode.Disposable {
         return;
       }
 
-      const params = new URLSearchParams(uri.query);
-      const states = params.getAll("state");
-      const result: CallbackResult = {
-        code: params.get("code") ?? undefined,
-        state: states.length > 0 ? states[states.length - 1] : null,
-        error:
-          params.get("error_description") ??
-          params.get("error") ??
-          undefined,
-      };
+      const result = callbackFromUri(uri);
+      const states = typeof result.state === "string" ? [result.state] : [];
 
       const matching = [...activeCallbacks].filter((callback) =>
         callback.matchesState(states),
@@ -155,10 +161,10 @@ export class WebOAuthCallback implements OAuthCallback {
   waitForCode(
     expectedState: string | undefined,
     token?: CancellationToken,
-  ): Promise<string> {
+  ): Promise<CallbackCode> {
     activeCallbacks.add(this);
 
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<CallbackCode>((resolve, reject) => {
       const cleanup = () => {
         if (this.timer) {
           clearTimeout(this.timer);
@@ -185,7 +191,7 @@ export class WebOAuthCallback implements OAuthCallback {
           reject(new Error("Authorization state did not match"));
           return;
         }
-        resolve(result.code);
+        resolve({ code: result.code, iss: result.iss });
       };
 
       this.pending = { expectedState, handle: finish };

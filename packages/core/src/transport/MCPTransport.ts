@@ -286,13 +286,13 @@ export class MCPClient implements IMCPClient {
               }
 
               onPhase?.("Waiting for sign-in in your browser…");
-              const code = await this.notifier.withProgress(
+              const { code, iss } = await this.notifier.withProgress(
                 "Waiting for MCP sign-in in your browser",
                 (token) => callback.waitForCode(provider.stateValue, token),
               );
 
               onPhase?.("Exchanging authorization code…");
-              await auth(provider, { serverUrl, authorizationCode: code, fetchFn: this.tlsFetch });
+              await auth(provider, { serverUrl, authorizationCode: code, iss, fetchFn: this.tlsFetch });
               const tokens = await provider.tokens();
               if (!tokens?.access_token) {
                 throw new Error("Sign-in did not return an access token");
@@ -306,12 +306,12 @@ export class MCPClient implements IMCPClient {
             }
 
             onPhase?.("Waiting for sign-in in your browser…");
-            const code = await this.notifier.withProgress(
+            const { code, iss } = await this.notifier.withProgress(
               "Waiting for MCP sign-in in your browser",
               (token) => callback.waitForCode(provider.stateValue, token),
             );
             onPhase?.("Exchanging authorization code…");
-            await auth(provider, { serverUrl: target, authorizationCode: code, fetchFn: this.tlsFetch });
+            await auth(provider, { serverUrl: target, authorizationCode: code, iss, fetchFn: this.tlsFetch });
             onPhase?.("Retrying the connection…");
             return await attempt(transport, target, headers, provider);
           } catch (error) {

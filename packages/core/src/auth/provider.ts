@@ -2,6 +2,7 @@ import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
   OAuthClientProvider,
+  OAuthDiscoveryState,
   OAuthTokens,
 } from "@modelcontextprotocol/client";
 import type { CancellationToken, Notifier, SecretStore } from "../ports";
@@ -11,6 +12,14 @@ export interface CallbackResult {
   code?: string;
   state?: string | null;
   error?: string;
+  /** RFC 9207 issuer from the authorization response, when sent. */
+  iss?: string;
+}
+
+/** The checked authorization code and the RFC 9207 issuer that came with it. */
+export interface CallbackCode {
+  code: string;
+  iss?: string;
 }
 
 /**
@@ -23,7 +32,7 @@ export interface OAuthCallback {
   waitForCode(
     expectedState: string | undefined,
     token?: CancellationToken,
-  ): Promise<string>;
+  ): Promise<CallbackCode>;
   close(): void;
 }
 
@@ -39,6 +48,12 @@ interface StoredCredentials {
   clientRedirectUrl?: string;
   tokens?: OAuthTokens;
   codeVerifier?: string;
+  /**
+   * RFC 9728 / RFC 8414 discovery results. Persisted with the PKCE verifier so
+   * the callback leg can verify the authorization server and issuer without
+   * discovering again.
+   */
+  discoveryState?: OAuthDiscoveryState;
 }
 
 /**
@@ -161,6 +176,14 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
     return verifier;
   }
 
+  async saveDiscoveryState(discoveryState: OAuthDiscoveryState): Promise<void> {
+    await this.update({ discoveryState });
+  }
+
+  async discoveryState(): Promise<OAuthDiscoveryState | undefined> {
+    return (await this.read()).discoveryState;
+  }
+
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
     await this.notifier.openExternal(authorizationUrl.toString());
   }
@@ -181,6 +204,8 @@ export class SecretStorageOAuthProvider implements OAuthClientProvider {
       delete stored.tokens;
     } else if (scope === "verifier") {
       delete stored.codeVerifier;
+    } else if (scope === "discovery") {
+      delete stored.discoveryState;
     }
     await this.write(stored);
   }
