@@ -278,8 +278,8 @@ try {
     app = await electron.launch({
       executablePath: code,
       args: [
-        "--user-data-dir=/tmp/vsc-e2e-profile",
-        "--extensions-dir=/tmp/vsc-e2e-ext",
+        `--user-data-dir=${resolve(tmpdir(), "vsc-e2e-profile")}`,
+        `--extensions-dir=${resolve(tmpdir(), "vsc-e2e-ext")}`,
         `--extensionDevelopmentPath=${repo}`,
         "--disable-workspace-trust",
         "--skip-welcome",
