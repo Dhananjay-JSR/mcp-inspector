@@ -134,7 +134,9 @@ export class MCPClient implements IMCPClient {
           curl: failure.curl,
         };
       }
-      const failure = describeError(e, endpointOf(serverUrl));
+      const failure = describeError(e, endpointOf(serverUrl), {
+        fallbackKind: tlsFetch ? "tls" : "transport",
+      });
       return {
         success: false,
         error: failure.message,
@@ -190,7 +192,9 @@ export class MCPClient implements IMCPClient {
           curl: failure.curl,
         };
       }
-      const failure = describeError(error, endpointOf(serverUrl));
+      const failure = describeError(error, endpointOf(serverUrl), {
+        fallbackKind: tlsFetch ? "tls" : "transport",
+      });
       return {
         success: false,
         error: failure.message,

@@ -180,8 +180,11 @@ function clearTlsFile(field) {
 }
 
 function tlsChanged() {
+	// Persist to webview state only. Settings are written when connecting,
+	// with the complete TLS config; saving each field change round-trips
+	// through settings, and the echoed tlsConfig could overwrite fields that
+	// were edited in the meantime.
 	saveState();
-	send('saveTlsConfig', getTlsConfig());
 }
 
 function errorTitle(kind) {

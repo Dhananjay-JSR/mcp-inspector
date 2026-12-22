@@ -124,11 +124,16 @@ function classify(
 		return "protocol";
 	}
 	if (
-		/ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|socket hang up|fetch failed|network|connection refused|timed out/i.test(
+		/ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|socket hang up|network|connection refused|timed out/i.test(
 			raw,
 		)
 	) {
 		return "transport";
+	}
+	// A bare "fetch failed" hides the cause. When a custom TLS fetch was in use,
+	// an otherwise unidentified failure is most likely a handshake problem.
+	if (/fetch failed/i.test(raw)) {
+		return fallback === "tls" ? "tls" : "transport";
 	}
 	return fallback;
 }
@@ -185,6 +190,35 @@ interface DescribeErrorOptions {
 }
 
 /**
+ * Joins an error and its cause chain. `fetch` wraps a TLS failure as
+ * `fetch failed` with the certificate error in `cause`, so the classifier
+ * needs the cause to recognise it.
+ */
+function errorMessage(error: unknown): string {
+	const parts: string[] = [];
+	let current: unknown = error;
+
+	for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth++) {
+		const text =
+			current instanceof Error
+				? current.message
+				: typeof current === "string"
+					? current
+					: String(current);
+		if (text && !parts.includes(text)) {
+			parts.push(text);
+		}
+		const cause = (current as { cause?: unknown }).cause;
+		if (cause === current) {
+			break;
+		}
+		current = cause;
+	}
+
+	return parts.join(": ");
+}
+
+/**
  * The MCP SDK puts the HTTP status in `error.code` and leaves it out of the
  * message, so a 401/403/404 would otherwise look like a generic network error.
  */
@@ -193,8 +227,7 @@ export function describeError(
 	endpoint: URL | null,
 	options: DescribeErrorOptions = {},
 ): FailureDescription {
-	const message =
-		error instanceof Error ? error.message : "Unknown error occurred";
+	const message = errorMessage(error) || "Unknown error occurred";
 	const code = (error as { code?: unknown } | null | undefined)?.code;
 	const raw =
 		typeof code === "number" && !new RegExp(`\\b${code}\\b`).test(message)
