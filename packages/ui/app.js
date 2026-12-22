@@ -179,14 +179,12 @@ function clearTlsFile(field) {
 	}
 }
 
-let tlsSaveTimer = null;
-
 function tlsChanged() {
+	// Persist to webview state only. Settings are written when connecting,
+	// with the complete TLS config; saving each field change round-trips
+	// through settings, and the echoed tlsConfig could overwrite fields that
+	// were edited in the meantime.
 	saveState();
-	// Debounce: saving each keystroke/blur round-trips through settings, and
-	// the echoed tlsConfig could overwrite fields edited in the meantime.
-	clearTimeout(tlsSaveTimer);
-	tlsSaveTimer = setTimeout(() => send('saveTlsConfig', getTlsConfig()), 250);
 }
 
 function errorTitle(kind) {
