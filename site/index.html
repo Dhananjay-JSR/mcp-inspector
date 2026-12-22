@@ -13,6 +13,8 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+	<link rel="alternate" type="text/markdown" href="llms.txt" title="Agent summary">
+	<link rel="alternate" type="text/markdown" href="llms-full.txt" title="Full agent documentation">
 	<link rel="stylesheet" href="tokens.css">
 	<link rel="stylesheet" href="styles.css">
 
@@ -72,7 +74,13 @@
 			"Private CA and mutual TLS support on desktop",
 			"Protocol trace and execution history",
 			"Headless CLI for agents and CI"
-		]
+		],
+		"keywords": "MCP, Model Context Protocol, MCP Inspector, VS Code, MCP Apps, OAuth, mTLS, Streamable HTTP, SSE, AI agents",
+		"softwareHelp": "https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt",
+		"isAccessibleForFree": true,
+		"audience": {
+			"@type": "DeveloperAudience"
+		}
 	}
 	</script>
 	<script type="application/ld+json">
@@ -360,8 +368,9 @@
 			<div class="cli-copy">
 				<span class="section-tick" aria-hidden="true">03</span>
 				<h2 id="cli-title">Check the App before the chat opens.</h2>
-				<p>The same core ships as <code>mcp-inspector</code>, a headless CLI for agents and CI. It checks whether a server's MCP Apps metadata will render before a host tries, lists tools, or reads a resource. Output is JSON when stdout is not a TTY.</p>
+				<p>The same core ships as <code>mcp-inspector</code>, a headless CLI for agents and CI. It checks whether a server's MCP Apps metadata will render before a host tries, lists tools, or reads a resource. Output is JSON when stdout is not a TTY; <code>--help --json</code> and <code>mcp-inspector schema</code> describe every command.</p>
 				<p class="text-link"><a href="https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci">Install the CLI from GitHub <span aria-hidden="true">→</span></a></p>
+				<p class="text-link"><a href="llms-full.txt">Read the agent documentation (llms-full.txt) <span aria-hidden="true">→</span></a></p>
 			</div>
 
 			<figure class="terminal" aria-label="CLI command and output example">
@@ -485,6 +494,7 @@
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/CHANGELOG.md">Changelog</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/issues">Issues</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector-relay">Relay</a>
+			<a href="llms-full.txt">Agent docs</a>
 			<a href="https://dhananjaay.dev">Dhananjaay.dev</a>
 		</nav>
 	</footer>

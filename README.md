@@ -105,6 +105,9 @@ mcp-inspector resources read https://example.com/mcp --uri ui://app/view.html
   JSON schema, and `--help --json` describes the commands for an agent.
 - Headers: `--header 'Authorization: Bearer …'`, or
   `MCP_INSPECTOR_HEADER_AUTHORIZATION=…` in the environment.
+- Agent-readable docs: [llms.txt](https://dhananjay-jsr.github.io/mcp-inspector/llms.txt)
+  (quick summary) and [llms-full.txt](https://dhananjay-jsr.github.io/mcp-inspector/llms-full.txt)
+  (commands, JSON schemas, protocol surface and limitations).
 
 ## Installation
 

@@ -41,6 +41,7 @@ jobs:
           test -f site/robots.txt
           test -f site/sitemap.xml
           test -f site/llms.txt
+          test -f site/llms-full.txt
           node -e "const html = require('fs').readFileSync('site/index.html', 'utf8'); for (const marker of ['<title>', 'rel=\"canonical\"', 'application/ld+json', 'og:image', 'stylesheet']) if (!html.includes(marker)) throw new Error('missing ' + marker);"
 
       - name: Configure Pages
