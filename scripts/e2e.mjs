@@ -301,8 +301,8 @@ function oauthFixture(method, path) {
         response.on("end", () => {
           try {
             resolve(JSON.parse(body));
-          } catch (error) {
-            reject(error);
+          } catch {
+            reject(new Error("OAuth fixture returned invalid JSON"));
           }
         });
       },
@@ -985,8 +985,8 @@ try {
   const failed = flat.filter((s) => !s.ok);
   console.log(`\n[e2e:${surface}] ${flat.length - failed.length}/${flat.length} checks passed across ${results.length} scenarios`);
   process.exitCode = failed.length ? 1 : 0;
-} catch (e) {
-  console.error("[e2e] aborted:", e.message);
+} catch {
+  console.error("[e2e] aborted");
   process.exitCode = 1;
 } finally {
   await app?.close().catch(() => {});
