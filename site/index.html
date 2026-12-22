@@ -6,8 +6,13 @@
 	<title>MCP Inspector for VS Code — Debug MCP Servers & MCP Apps</title>
 	<meta name="description" content="Inspect, debug and test MCP (Model Context Protocol) servers and MCP Apps inside VS Code. STDIO, Streamable HTTP and SSE, OAuth, mTLS, and VS Code for the Web. Free and open source.">
 	<link rel="canonical" href="https://dhananjay-jsr.github.io/mcp-inspector/">
-	<meta name="theme-color" content="#10151f">
+	<meta name="color-scheme" content="light">
+	<meta name="theme-color" content="#f5f8fa">
 	<link rel="icon" href="assets/icon-black.png" type="image/png">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+	<link rel="stylesheet" href="tokens.css">
 	<link rel="stylesheet" href="styles.css">
 
 	<meta property="og:type" content="website">
@@ -55,178 +60,350 @@
 	</script>
 </head>
 <body>
+	<a class="skip-link" href="#main">Skip to content</a>
+
 	<header class="site-header">
 		<a class="brand" href="./" aria-label="MCP Inspector home">
-			<img src="assets/icon-black.png" alt="" width="32" height="32">
+			<img src="assets/icon-black.png" alt="" width="30" height="30">
 			<span>MCP Inspector</span>
 		</a>
-		<nav aria-label="Main navigation">
-			<a href="#features">Features</a>
+		<nav class="site-nav" aria-label="Main navigation">
+			<a href="#inspect">Inspect</a>
+			<a href="#apps">MCP Apps</a>
 			<a href="#cli">CLI</a>
 			<a href="#web">VS Code Web</a>
-			<a href="#faq">FAQ</a>
+			<a href="#faq">Questions</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector">GitHub</a>
 		</nav>
+		<a class="btn primary header-cta" href="https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector">Install</a>
 	</header>
 
-	<main>
-		<section class="hero">
+	<main id="main">
+		<section class="hero" aria-labelledby="hero-title">
+			<div class="hero-visual" aria-label="Protocol trace illustration">
+				<svg class="wire-svg" viewBox="0 0 620 600" role="img" aria-labelledby="trace-title trace-desc">
+					<title id="trace-title">MCP protocol trace</title>
+					<desc id="trace-desc">A client and server exchange initialize, tools/list, tools/call and resources/read, with a rendered dice View beside the trace.</desc>
+					<defs>
+						<pattern id="wire-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+							<path class="trace-grid-line" d="M 22 0 L 0 0 0 22" fill="none"/>
+						</pattern>
+						<marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path class="trace-arrow-ink" d="M 0 0 L 10 5 L 0 10 z"/>
+						</marker>
+						<marker id="arrow-signal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path class="trace-arrow-signal" d="M 0 0 L 10 5 L 0 10 z"/>
+						</marker>
+					</defs>
+
+					<rect class="trace-panel" x="1" y="1" width="618" height="598" rx="12"/>
+					<rect class="trace-grid" x="2" y="2" width="616" height="596" rx="11" fill="url(#wire-grid)"/>
+
+					<text class="trace-lane-label" x="28" y="34">CLIENT · VS Code</text>
+					<text class="trace-lane-label" x="392" y="34">SERVER · Streamable HTTP</text>
+					<line class="trace-divider" x1="340" y1="48" x2="340" y2="572"/>
+
+					<!-- initialize -->
+					<text class="trace-method" x="28" y="84">initialize</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 118 90 H 322" marker-end="url(#arrow-ink)"/>
+					<circle class="trace-node" cx="118" cy="90" r="4"/>
+					<text class="trace-note" x="392" y="94">protocol 2025-11-25</text>
+
+					<!-- tools/list -->
+					<text class="trace-method" x="28" y="158">tools/list</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 118 164 H 322" marker-end="url(#arrow-ink)"/>
+					<circle class="trace-node" cx="118" cy="164" r="4"/>
+					<text class="trace-note" x="392" y="168">roll_dice</text>
+
+					<!-- tools/call -->
+					<text class="trace-method trace-method-signal" x="28" y="232">tools/call</text>
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 118 238 H 322" marker-end="url(#arrow-signal)"/>
+					<circle class="trace-node-signal" cx="118" cy="238" r="5"/>
+					<text class="trace-note trace-note-signal" x="392" y="234">sides: 6</text>
+					<text class="trace-note" x="392" y="252">→ { value: 4 }</text>
+
+					<!-- resources/read -->
+					<text class="trace-method" x="28" y="306">resources/read</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 118 312 H 322" marker-end="url(#arrow-ink)"/>
+					<circle class="trace-node" cx="118" cy="312" r="4"/>
+					<text class="trace-note" x="392" y="316">ui://dice/view.html</text>
+
+					<!-- View result -->
+					<text class="trace-method" x="28" y="380">ui/initialize</text>
+					<path class="trace-path trace-draw" pathLength="1" d="M 118 386 H 322" marker-end="url(#arrow-ink)"/>
+					<circle class="trace-node" cx="118" cy="386" r="4"/>
+					<text class="trace-note" x="392" y="390">View ↔ host</text>
+
+					<!-- rendered view tile -->
+					<rect class="trace-view" x="380" y="424" width="212" height="146" rx="8"/>
+					<text class="trace-note" x="398" y="448">ui://dice/view.html</text>
+					<rect class="die" x="398" y="466" width="56" height="56" rx="8"/>
+					<circle class="die-pip" cx="414" cy="482" r="3.5"/>
+					<circle class="die-pip" cx="438" cy="482" r="3.5"/>
+					<circle class="die-pip" cx="414" cy="506" r="3.5"/>
+					<circle class="die-pip" cx="438" cy="506" r="3.5"/>
+					<text class="trace-result" x="472" y="500">4 / 6</text>
+					<text class="trace-note" x="398" y="550">rendered · execution context</text>
+				</svg>
+			</div>
+
 			<div class="hero-copy">
-				<p class="eyebrow">Open source VS Code extension + headless CLI</p>
-				<h1>Debug MCP servers and MCP Apps inside VS Code</h1>
-				<p class="lede">Inspect, debug and test Model Context Protocol servers without leaving your editor. Connect over STDIO, Streamable HTTP or SSE, sign in with OAuth, and render MCP Apps with real execution context.</p>
+				<h1 id="hero-title">Every request, visible inside your editor.</h1>
+				<p class="lede">MCP Inspector connects to a server, runs its tools, previews its MCP Apps, and shows the JSON-RPC in between — on desktop and in vscode.dev.</p>
 				<div class="actions">
-					<a class="button primary" href="https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector">Install from Marketplace</a>
-					<a class="button secondary" href="https://github.com/Dhananjay-JSR/mcp-inspector">View on GitHub</a>
+					<a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector">Install from Marketplace</a>
+					<a class="btn secondary" href="https://github.com/Dhananjay-JSR/mcp-inspector">View on GitHub</a>
 				</div>
-				<p class="hint">Free and open source (MIT) · Works in VS Code Desktop and vscode.dev</p>
-			</div>
-			<div class="hero-card" aria-label="MCP Inspector preview">
-				<div class="mock-bar"><span></span><span></span><span></span><em>MCP Inspector</em></div>
-				<div class="mock-status"><span class="dot"></span> Connected · Streamable HTTP</div>
-				<div class="mock-row"><strong>Tools</strong><span>2 tools</span></div>
-				<div class="mock-item"><code>roll_dice</code><span class="pill">MCP App ↗</span></div>
-				<div class="mock-item"><code>search_docs</code></div>
-				<div class="mock-row"><strong>MCP Apps</strong><span>ui://dice/view.html</span></div>
-				<div class="mock-app">🎲 <span>Rendered with execution context</span></div>
-				<div class="mock-row"><strong>Protocol</strong><span>tools/list · tools/call · resources/read</span></div>
+				<p class="hero-meta">STDIO · Streamable HTTP · SSE · OAuth · mTLS</p>
 			</div>
 		</section>
 
-		<section id="features" class="section">
-			<p class="eyebrow">Everything in one panel</p>
-			<h2>Inspect MCP servers from first handshake to tool result</h2>
-			<div class="grid">
-				<article class="card">
-					<h3>Connect any MCP transport</h3>
-					<p>Local STDIO servers or remote URLs with automatic Streamable HTTP to SSE fallback. Pick a script with the native file dialog or type a command such as <code>npx</code>.</p>
-				</article>
-				<article class="card">
-					<h3>Run tools with typed inputs</h3>
-					<p>Browse every tool and its input schema. Fill typed fields or switch to raw JSON, watch progress, pretty-print JSON results, and copy them in one click.</p>
-				</article>
-				<article class="card">
-					<h3>MCP Apps preflight and preview</h3>
-					<p>See MCP Apps badges, run preflight checks, and render a View with no execution context or with a saved tool execution. Run &amp; render a tool in one step.</p>
-				</article>
-				<article class="card">
-					<h3>OAuth on desktop and web</h3>
-					<p>Sign in to OAuth-protected servers with PKCE. Tokens, client registrations and verifiers stay in VS Code SecretStorage, scoped to each server URL.</p>
-				</article>
-				<article class="card">
-					<h3>Private CA and mTLS</h3>
-					<p>Connect to servers behind a private certificate authority or mutual TLS on desktop with CA, client certificate and key pickers. Certificate contents never go into settings.</p>
-				</article>
-				<article class="card">
-					<h3>Protocol trace and history</h3>
-					<p>See the actual JSON-RPC messages exchanged with the server, grouped by lifecycle or as a raw chronological stream. Every tool execution is saved with arguments, result, duration and source.</p>
-				</article>
-				<article class="card">
-					<h3>Diagnose failures clearly</h3>
-					<p>Classified error cards for configuration, DNS, TLS, CORS, auth, network, protocol and tool failures, with Retry, Open settings, Copy curl and Use relay where they apply.</p>
-				</article>
-				<article class="card">
-					<h3>Works in VS Code for the Web</h3>
-					<p>Use the same inspector in <code>vscode.dev</code> and <code>github.dev</code> for remote servers. A built-in CORS/OAuth relay covers servers that block the browser origin.</p>
-				</article>
+		<section id="inspect" class="section section-inspect" aria-labelledby="inspect-title">
+			<div class="section-head">
+				<span class="section-tick" aria-hidden="true">01</span>
+				<div>
+					<h2 id="inspect-title">The exchange, not just the last error.</h2>
+					<p>Connect once and see the handshake, tool list, arguments, result and protocol traffic in one panel. When something fails, the error card names the class — config, DNS, TLS, CORS, auth, protocol — and gives the next step.</p>
+				</div>
+			</div>
+
+			<div class="inspect-grid">
+				<figure class="capture">
+					<div class="panel-artefact" aria-label="MCP Inspector panel showing a connected server, roll_dice tool and a rendered MCP App">
+						<div class="pa-tab"><span class="pa-menu" aria-hidden="true">≡</span> MCP Inspector <span class="pa-close" aria-hidden="true">×</span></div>
+						<h3>MCP Inspector</h3>
+						<p class="pa-sub">Inspect a server’s tools and MCP Apps.</p>
+						<div class="pa-status"><span class="status good"><span class="status-dot"></span>Connected · Streamable HTTP</span></div>
+						<div class="pa-label"><span>TOOLS</span><span>1 tool</span></div>
+						<div class="pa-tool">
+							<div><strong>roll_dice</strong><p>Roll a dice and show the result in an interactive UI.</p></div>
+							<span class="pa-btn">Run</span>
+						</div>
+						<div class="pa-label"><span>MCP APPS</span><span>1 app</span></div>
+						<div class="pa-app">
+							<div class="pa-app-head"><code>ui://dice/view.html</code><span class="status good"><span class="status-dot"></span>OK</span></div>
+							<div class="pa-app-actions"><span class="pa-btn">Open beside</span><span class="pa-btn pa-btn-accent">Render here</span></div>
+							<div class="pa-dice"><span class="die-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>4 / 6</strong><span>rendered with execution context</span></div>
+						</div>
+					</div>
+					<figcaption>
+						<span class="status good"><span class="status-dot"></span>Connected</span>
+						<span class="capture-note">inspector panel · live MCP session</span>
+					</figcaption>
+				</figure>
+
+				<div class="ledger" aria-label="What each protocol method gives you">
+					<div class="ledger-row">
+						<code class="method">tools/list</code>
+						<div>
+							<h3>Every tool and the shape of its arguments</h3>
+							<p>Input schemas become typed fields for text, numbers, booleans, enums and JSON — or switch to raw JSON.</p>
+						</div>
+					</div>
+					<div class="ledger-row">
+						<code class="method">tools/call</code>
+						<div>
+							<h3>Run with the arguments you choose</h3>
+							<p>Arguments, result, duration and source are saved in Executions, so you can inspect a result without running the tool again.</p>
+						</div>
+					</div>
+					<div class="ledger-row">
+						<code class="method">resources/read</code>
+						<div>
+							<h3>Render a View with context, or none</h3>
+							<p>Mount an MCP App with no execution, a saved execution, or Run &amp; render. Each App lists its linked tools and visibility.</p>
+						</div>
+					</div>
+					<div class="ledger-row">
+						<code class="method">ui/initialize</code>
+						<div>
+							<h3>Watch the App handshake in the trace</h3>
+							<p>The protocol drawer groups App initialization, tool execution, resource loading and raw messages in chronological order.</p>
+						</div>
+					</div>
+				</div>
 			</div>
 		</section>
 
-		<section class="section steps-section">
-			<p class="eyebrow">How it works</p>
-			<h2>From connection to protocol trace in a few clicks</h2>
-			<ol class="steps">
-				<li><strong>Open MCP Inspector</strong><span>Select the activity-bar icon or run <em>Create New MCP Request</em> from the Command Palette.</span></li>
-				<li><strong>Choose a server</strong><span>Use a local STDIO command or a remote URL: Streamable HTTP or SSE is detected automatically.</span></li>
-				<li><strong>Authenticate if needed</strong><span>Use browser OAuth, a static Authorization header, or a private CA and client certificate.</span></li>
-				<li><strong>Inspect and test</strong><span>List tools, run them, render MCP Apps, inspect executions and open the protocol drawer.</span></li>
-			</ol>
-		</section>
-
-		<section id="cli" class="section split">
-			<div>
-				<p class="eyebrow">For agents and CI</p>
-				<h2>A headless MCP Apps checker</h2>
-				<p>The same core ships as <code>mcp-inspector</code>, a JSON-first CLI for agents and CI. Check whether a server's MCP Apps metadata will render before a host tries, list tools, or read resources.</p>
-				<p><a href="https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci">Install the CLI from GitHub →</a></p>
-			</div>
-			<pre class="code"><code>mcp-inspector apps check 'stdio:"node ./server.mjs"'
-mcp-inspector apps check https://example.com/mcp --json
-mcp-inspector tools list 'stdio:"node ./server.mjs"'
-mcp-inspector apps render 'stdio:"node ./server.mjs"' --out ./render</code></pre>
-		</section>
-
-		<section id="web" class="section split">
-			<div>
-				<p class="eyebrow">VS Code for the Web</p>
-				<h2>Inspect remote MCP servers from your browser</h2>
-				<p>Use MCP Inspector in <code>vscode.dev</code> and <code>github.dev</code> with the same Streamable HTTP/SSE detection and OAuth sign-in. If a server does not allow the editor origin via CORS, the open-source relay at <code>mcp-relay.dhananjaay.dev</code> can proxy transport and OAuth endpoints.</p>
-				<p><a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/WEB.md">Read the web guide →</a></p>
-			</div>
-			<div class="note-card">
-				<strong>Browser limitations</strong>
-				<ul>
-					<li>STDIO servers need the desktop app or Codespaces.</li>
-					<li>The browser owns TLS, so private CAs and mTLS are desktop-only.</li>
-					<li>Servers blocking browser origins can be reached through the relay.</li>
+		<section id="apps" class="section section-apps" aria-labelledby="apps-title">
+			<div class="apps-copy">
+				<span class="section-tick" aria-hidden="true">02</span>
+				<h2 id="apps-title">Render the View before a host has to.</h2>
+				<p>Tools that declare an MCP App get a badge next to their name. MCP Inspector checks the App metadata, reads the View resource, and lets you render it before an agent or chat ever calls the tool.</p>
+				<ul class="check-list">
+					<li>One card per <code>ui://</code> resource, with every linked tool.</li>
+					<li>Initial context comes from a saved execution; rendering never repeats a tool call.</li>
+					<li>App messages and tool results share the same protocol trace as the server traffic.</li>
 				</ul>
+				<p class="text-link"><a href="https://github.com/Dhananjay-JSR/mcp-inspector#usage">Read the MCP Apps workflow <span aria-hidden="true">→</span></a></p>
+			</div>
+
+			<figure class="lifecycle" aria-label="MCP Apps lifecycle diagram">
+				<svg class="lifecycle-svg" viewBox="0 0 560 420" role="img" aria-labelledby="life-title life-desc">
+					<title id="life-title">MCP Apps lifecycle</title>
+					<desc id="life-desc">Host, View and server with ui/initialize, tool-result and tools/call messages between them.</desc>
+					<rect class="trace-panel" x="1" y="1" width="558" height="418" rx="12"/>
+					<rect class="trace-grid" x="2" y="2" width="556" height="416" rx="11" fill="url(#wire-grid)"/>
+
+					<rect class="life-node" x="32" y="56" width="142" height="58" rx="6"/>
+					<text class="life-node-title" x="46" y="83">HOST</text>
+					<text class="trace-note" x="46" y="100">VS Code panel</text>
+
+					<rect class="life-node" x="32" y="296" width="142" height="58" rx="6"/>
+					<text class="life-node-title" x="46" y="323">SERVER</text>
+					<text class="trace-note" x="46" y="340">MCP endpoint</text>
+
+					<rect class="life-node life-node-signal" x="356" y="176" width="162" height="58" rx="6"/>
+					<text class="life-node-title" x="370" y="203">VIEW</text>
+					<text class="trace-note trace-note-signal" x="370" y="220">ui://dice/view.html</text>
+
+					<path class="trace-path trace-draw" pathLength="1" d="M 186 84 H 400 V 166" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="206" y="74">ui/initialize</text>
+
+					<path class="trace-path trace-draw" pathLength="1" d="M 186 318 H 430 V 244" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="208" y="308">tools/call</text>
+
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 430 166 V 112 H 186" marker-end="url(#arrow-signal)"/>
+					<text class="life-label life-label-signal" x="250" y="102">ui/notifications/tool-result</text>
+
+					<path class="trace-path trace-draw" pathLength="1" d="M 532 206 H 548"/>
+					<text class="trace-note" x="372" y="278">size-changed → host</text>
+					<circle class="trace-node-signal" cx="390" cy="272" r="4"/>
+				</svg>
+				<figcaption>App lifecycle as it appears in the protocol drawer.</figcaption>
+			</figure>
+		</section>
+
+		<section id="cli" class="section section-cli" aria-labelledby="cli-title">
+			<div class="cli-copy">
+				<span class="section-tick" aria-hidden="true">03</span>
+				<h2 id="cli-title">Check the App before the chat opens.</h2>
+				<p>The same core ships as <code>mcp-inspector</code>, a headless CLI for agents and CI. It checks whether a server's MCP Apps metadata will render before a host tries, lists tools, or reads a resource. Output is JSON when stdout is not a TTY.</p>
+				<p class="text-link"><a href="https://github.com/Dhananjay-JSR/mcp-inspector#for-agents-and-ci">Install the CLI from GitHub <span aria-hidden="true">→</span></a></p>
+			</div>
+
+			<figure class="terminal" aria-label="CLI command and output example">
+				<div class="terminal-head">
+					<span class="terminal-label">mcp-inspector · headless</span>
+					<span class="status good"><span class="status-dot"></span>exit 0</span>
+				</div>
+				<pre class="terminal-code"><code><span class="prompt">$</span> mcp-inspector apps check 'stdio:"node ./server.mjs"' --json
+{
+  <span class="key">"schema"</span>: <span class="value">"mcp-inspector/apps-check@1"</span>,
+  <span class="key">"verdict"</span>: { <span class="key">"ok"</span>: <span class="value">true</span>, <span class="key">"summary"</span>: <span class="value">"all checks passed"</span> },
+  <span class="key">"findings"</span>: []
+}</code></pre>
+			</figure>
+		</section>
+
+		<section id="web" class="section section-web" aria-labelledby="web-title">
+			<figure class="relay-diagram" aria-label="VS Code for the Web relay diagram">
+				<svg class="relay-svg" viewBox="0 0 560 360" role="img" aria-labelledby="relay-title relay-desc">
+					<title id="relay-title">VS Code for the Web and relay routing</title>
+					<desc id="relay-desc">A browser running vscode.dev reaches an MCP server directly when CORS allows it, or through the relay when the server blocks the browser origin.</desc>
+					<rect class="trace-panel" x="1" y="1" width="558" height="358" rx="12"/>
+					<rect class="trace-grid" x="2" y="2" width="556" height="356" rx="11" fill="url(#wire-grid)"/>
+
+					<rect class="life-node" x="28" y="138" width="142" height="72" rx="6"/>
+					<text class="life-node-title" x="42" y="168">BROWSER</text>
+					<text class="trace-note" x="42" y="186">vscode.dev</text>
+
+					<rect class="life-node life-node-signal" x="214" y="142" width="132" height="64" rx="6"/>
+					<text class="life-node-title" x="228" y="170">RELAY</text>
+					<text class="trace-note trace-note-signal" x="228" y="188">CORS + OAuth</text>
+
+					<rect class="life-node" x="396" y="138" width="136" height="72" rx="6"/>
+					<text class="life-node-title" x="410" y="168">SERVER</text>
+					<text class="trace-note" x="410" y="186">MCP endpoint</text>
+
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 172 162 H 204" marker-end="url(#arrow-signal)"/>
+					<path class="trace-path trace-path-signal trace-draw" pathLength="1" d="M 348 162 H 388" marker-end="url(#arrow-signal)"/>
+					<text class="life-label life-label-signal" x="188" y="230">/auth · /mcp</text>
+
+					<path class="relay-blocked" d="M 170 188 H 388" marker-end="url(#arrow-ink)"/>
+					<text class="life-label" x="208" y="270">direct: browser must allow origin</text>
+					<text class="trace-note" x="208" y="290">relay is offered on a CORS failure</text>
+
+					<text class="trace-note" x="28" y="42">choose direct or relayed</text>
+					<text class="trace-note" x="416" y="42">SSE · Streamable HTTP</text>
+				</svg>
+				<figcaption>Same inspector in vscode.dev and github.dev; relay only when the browser origin is blocked.</figcaption>
+			</figure>
+
+			<div class="web-copy">
+				<span class="section-tick" aria-hidden="true">04</span>
+				<h2 id="web-title">Reach servers the browser blocks.</h2>
+				<p>Run the same inspector in <code>vscode.dev</code> and <code>github.dev</code>. When a server does not allow the editor origin via CORS, connect through the open-source relay at <code>mcp-relay.dhananjaay.dev</code>; it forwards transport and OAuth endpoints without storing tokens.</p>
+				<p class="text-link"><a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/WEB.md">Read the web guide <span aria-hidden="true">→</span></a></p>
+				<dl class="limits">
+					<div><dt>Desktop</dt><dd>STDIO, private CA, mTLS, native file pickers.</dd></div>
+					<div><dt>vscode.dev</dt><dd>Remote servers over Streamable HTTP and SSE, OAuth, static headers, relay.</dd></div>
+				</dl>
 			</div>
 		</section>
 
-		<section id="faq" class="section faq">
-			<p class="eyebrow">FAQ</p>
-			<h2>MCP Inspector questions</h2>
-			<details>
-				<summary>What is MCP Inspector?</summary>
-				<p>MCP Inspector is a Visual Studio Code extension and CLI for inspecting Model Context Protocol (MCP) servers. It connects to a server, lists its tools and MCP Apps, runs tools with your own arguments, and shows the MCP protocol messages exchanged.</p>
-			</details>
-			<details>
-				<summary>How do I debug an MCP server in VS Code?</summary>
-				<p>Install MCP Inspector from the VS Code Marketplace, open the MCP Inspector panel, choose Local (STDIO) or Remote (URL), connect, then run tools and inspect the protocol drawer. Errors such as CORS, auth, DNS and TLS are classified in the panel.</p>
-			</details>
-			<details>
-				<summary>How is this different from the standalone MCP Inspector?</summary>
-				<p>This inspector runs inside VS Code and vscode.dev, so you stay in your editor. It adds MCP Apps preflight and in-editor rendering, execution history, classified error cards, static headers, private CA/mTLS support, a web relay, and a headless CLI for CI and agents.</p>
-			</details>
-			<details>
-				<summary>Does MCP Inspector work in VS Code for the Web?</summary>
-				<p>Yes. It runs in vscode.dev and github.dev for remote servers over Streamable HTTP and SSE, including OAuth-protected servers. STDIO is only available on desktop or in Codespaces.</p>
-			</details>
-			<details>
-				<summary>How do I test or render MCP Apps?</summary>
-				<p>Tools that declare a UI resource get an MCP App badge. The MCP Apps section runs preflight checks and can render a View with no execution context, with a saved execution, or after running the tool with Run &amp; render.</p>
-			</details>
-			<details>
-				<summary>Does it support OAuth-protected MCP servers?</summary>
-				<p>Yes. When a server answers 401 and advertises OAuth metadata, MCP Inspector discovers the authorization server, registers a client with PKCE, opens the sign-in page and retries with the token. It also supports static Authorization headers.</p>
-			</details>
-			<details>
-				<summary>Is MCP Inspector free and open source?</summary>
-				<p>Yes. The extension and CLI are MIT-licensed open source. Source code and issues are on <a href="https://github.com/Dhananjay-JSR/mcp-inspector">GitHub</a>.</p>
-			</details>
+		<section id="faq" class="section section-faq" aria-labelledby="faq-title">
+			<div class="faq-head">
+				<span class="section-tick" aria-hidden="true">05</span>
+				<h2 id="faq-title">Questions engineers actually ask.</h2>
+			</div>
+			<div class="faq-list">
+				<details open>
+					<summary>What is MCP Inspector?</summary>
+					<p>A VS Code extension and CLI for inspecting Model Context Protocol (MCP) servers. It connects to a server, lists its tools and MCP Apps, runs tools with your own arguments, and shows the MCP protocol messages exchanged.</p>
+				</details>
+				<details>
+					<summary>How do I debug an MCP server in VS Code?</summary>
+					<p>Install MCP Inspector from the VS Code Marketplace, open the MCP Inspector panel, choose Local (STDIO) or Remote (URL), connect, then run tools and open the protocol drawer. Connection errors such as CORS, auth, DNS and TLS are classified in the panel.</p>
+				</details>
+				<details>
+					<summary>How is this different from the standalone MCP Inspector?</summary>
+					<p>This inspector runs inside VS Code and vscode.dev, so you stay in your editor. It adds MCP Apps checks and in-editor rendering, execution history, classified error cards, static headers, private CA/mTLS support, a web relay, and a headless CLI for CI and agents.</p>
+				</details>
+				<details>
+					<summary>Does MCP Inspector work in VS Code for the Web?</summary>
+					<p>Yes. It runs in vscode.dev and github.dev for remote servers over Streamable HTTP and SSE, including OAuth-protected servers. STDIO is only available on desktop or in Codespaces.</p>
+				</details>
+				<details>
+					<summary>How do I test or render MCP Apps?</summary>
+					<p>Tools that declare a UI resource get an MCP App badge. The MCP Apps section checks the App metadata and can render a View with no execution context, with a saved execution, or after running the tool with Run &amp; render.</p>
+				</details>
+				<details>
+					<summary>Does it support OAuth-protected MCP servers?</summary>
+					<p>Yes. When a server answers 401 and advertises OAuth metadata, MCP Inspector discovers the authorization server, registers a client with PKCE, opens the sign-in page and retries with the token. It also supports static Authorization headers.</p>
+				</details>
+				<details>
+					<summary>Is MCP Inspector free and open source?</summary>
+					<p>Yes. The extension and CLI are MIT-licensed open source. Source code and issues are on <a href="https://github.com/Dhananjay-JSR/mcp-inspector">GitHub</a>.</p>
+				</details>
+			</div>
 		</section>
 
-		<section class="cta">
-			<h2>Start inspecting MCP servers in VS Code</h2>
-			<p>Install the extension or try the CLI. Both are open source.</p>
+		<section class="cta" aria-labelledby="cta-title">
+			<div>
+				<h2 id="cta-title">Open your first MCP server in VS Code.</h2>
+				<p>Install the extension, or take the headless checker to CI.</p>
+			</div>
 			<div class="actions">
-				<a class="button primary" href="https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector">Install from Marketplace</a>
-				<a class="button secondary" href="https://github.com/Dhananjay-JSR/mcp-inspector/releases">Download VSIX</a>
+				<a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector">Install from Marketplace</a>
+				<a class="btn secondary" href="https://github.com/Dhananjay-JSR/mcp-inspector/releases">Download VSIX</a>
 			</div>
 		</section>
 	</main>
 
-	<footer>
-		<div>
+	<footer class="site-footer">
+		<div class="footer-brand">
 			<strong>MCP Inspector</strong>
 			<p>Debug MCP servers and MCP Apps inside VS Code.</p>
+			<p class="footer-meta">v1.0.4 · MIT License · Dhananjay Senday</p>
 		</div>
 		<nav aria-label="Footer">
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector">GitHub</a>
-			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/issues">Issues</a>
+			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/README.md">Docs</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/blob/main/CHANGELOG.md">Changelog</a>
+			<a href="https://github.com/Dhananjay-JSR/mcp-inspector/issues">Issues</a>
 			<a href="https://github.com/Dhananjay-JSR/mcp-inspector-relay">Relay</a>
-			<a href="https://dhananjaay.dev">Dhananjay Senday</a>
+			<a href="https://dhananjaay.dev">Dhananjaay.dev</a>
 		</nav>
 	</footer>
 </body>
