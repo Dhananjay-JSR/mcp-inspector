@@ -330,8 +330,6 @@ dd {
 	stroke: var(--color-accent);
 	stroke-width: calc(var(--stroke-icon) * 0.8);
 	opacity: 0;
-	transform-box: fill-box;
-	transform-origin: center;
 }
 
 .trace-view {

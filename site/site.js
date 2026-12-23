@@ -32,8 +32,8 @@
 			// Three finite pulses, under 5 seconds, then settle.
 			gsap.fromTo(
 				halos,
-				{ scale: 0.55, opacity: 0.7, transformOrigin: "center" },
-				{ scale: 2.6, opacity: 0, duration: 1.2, ease: "power1.out", repeat: 2, repeatDelay: 0.15 },
+				{ attr: { r: 4 }, opacity: 0.7 },
+				{ attr: { r: 22 }, opacity: 0, duration: 1.2, ease: "power1.out", repeat: 2, repeatDelay: 0.15 },
 			);
 		}
 
