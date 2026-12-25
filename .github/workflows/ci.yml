@@ -246,7 +246,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-15-intel: the arm64 macos-latest pool has repeated queue
+        # timeouts; Intel standard runners are still available.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
 
     env:
       # Exercise a real public OAuth-protected server on one runner. The flow
