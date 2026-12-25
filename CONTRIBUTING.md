@@ -10,7 +10,8 @@ setup and the conventions that keep releases predictable.
 3. Compile the extension with `yarn compile`.
 4. Open the folder in VS Code and press <kbd>F5</kbd> to launch the Extension
    Development Host. Run `yarn watch` in a terminal for incremental builds.
-5. Run the test suite with `yarn test`.
+5. Run the test suite with `yarn test`. Run the CLI end-to-end checks with
+   `yarn compile && yarn e2e:cli`.
 
 ### Project layout
 

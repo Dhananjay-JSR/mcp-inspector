@@ -152,6 +152,40 @@ jobs:
       - name: Run web extension tests
         run: xvfb-run -a yarn test:web
 
+  e2e-cli:
+    name: E2E CLI
+    # The built CLI is platform-independent; one runner covers every OS.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          test "v$(cat .nvmrc)" = "$(node --version)"
+          test "$(yarn --version | cut -d. -f1,2)" = "1.22"
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+
+      - name: Build the CLI
+        run: yarn compile
+
+      # Runs the real CLI binary against STDIO and Streamable HTTP fixtures.
+      - name: Run CLI end-to-end checks
+        run: yarn e2e:cli
+
   e2e-web:
     name: E2E web
     # Runs in Chromium against the web workbench, which is the same everywhere,
@@ -212,7 +246,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-15-intel: the arm64 macos-latest pool has repeated queue
+        # timeouts; Intel standard runners are still available.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
 
     env:
       # Exercise a real public OAuth-protected server on one runner. The flow
