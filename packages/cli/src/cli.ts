@@ -5,6 +5,7 @@ import {
   DEFAULT_CLIENT_INFO,
   getServerSkill,
   listServerSkills,
+  readServerSkillDirectory,
   readServerSkillFile,
   runAppsCheck,
   runAppsCheckPair,
@@ -18,7 +19,7 @@ import {
   UsageError,
 } from "./args";
 import type { FlagValue } from "./args";
-import { bodyText, checkText, skillsText, toolsText } from "./format";
+import { bodyText, checkText, skillDirectoryText, skillsText, skillText, toolsText } from "./format";
 import { ExecutionHistory, executionStatus, serverKey } from "./history";
 import { render } from "./render";
 import { resolve } from "node:path";
@@ -106,11 +107,21 @@ const HELP = {
       description: "List the MCP Skills extension entries a server exposes.",
     },
     {
+      name: "skills get",
+      usage: "mcp-inspector skills get <server> --uri <skill://…/SKILL.md>",
+      description: "Get one MCP Skills entry by its SKILL.md URI, listed or not.",
+    },
+    {
       name: "skills read",
       usage:
         "mcp-inspector skills read <server> --uri <skill://…/SKILL.md> [--ref <path>]",
       description:
         "Read and verify one file of a listed skill. Defaults to SKILL.md.",
+    },
+    {
+      name: "skills directory",
+      usage: "mcp-inspector skills directory <server> --uri <skill://…/>",
+      description: "List the direct children of a skill directory.",
     },
     {
       name: "schema",
@@ -247,6 +258,17 @@ const SCHEMAS: Record<string, unknown> = {
       skills: { type: "array", items: { type: "object" } },
     },
   },
+  "skills get": {
+    schema: "mcp-inspector/skills-get@1",
+    type: "object",
+    required: ["schema", "uri", "skill"],
+    properties: {
+      schema: { const: "mcp-inspector/skills-get@1" },
+      server: { type: "object" },
+      uri: { type: "string" },
+      skill: { type: "object" },
+    },
+  },
   "skills read": {
     schema: "mcp-inspector/skills-read@1",
     type: "object",
@@ -257,6 +279,17 @@ const SCHEMAS: Record<string, unknown> = {
       uri: { type: "string" },
       ref: { type: ["string", "null"] },
       file: { type: "object" },
+    },
+  },
+  "skills directory": {
+    schema: "mcp-inspector/skills-directory@1",
+    type: "object",
+    required: ["schema", "uri", "resources"],
+    properties: {
+      schema: { const: "mcp-inspector/skills-directory@1" },
+      server: { type: "object" },
+      uri: { type: "string" },
+      resources: { type: "array", items: { type: "object" } },
     },
   },
 };
@@ -309,8 +342,12 @@ async function dispatch(argv: string[], io: CliIO): Promise<number> {
       return resourcesRead(server, flags, io);
     case "skills list":
       return skillsList(server, flags, io);
+    case "skills get":
+      return skillsGet(server, flags, io);
     case "skills read":
       return skillsRead(server, flags, io);
+    case "skills directory":
+      return skillsDirectory(server, flags, io);
     default:
       throw new UsageError(`Unknown command: ${positionals.join(" ")}`);
   }
@@ -700,6 +737,68 @@ async function skillsList(
         skills,
       },
       skillsText(skills),
+    );
+    return 0;
+  } finally {
+    await close();
+  }
+}
+
+async function skillsGet(
+  server: string | undefined,
+  flags: Record<string, FlagValue>,
+  io: CliIO,
+): Promise<number> {
+  const spec = parseServerSpec(server, flagStrings(flags, "header"));
+  const uri = flagStringFlag(flags, "uri");
+  if (!uri) {
+    throw new UsageError("Missing --uri <skill://…/SKILL.md>.");
+  }
+  const { client, close } = await connectClient(spec);
+
+  try {
+    const skill = await getServerSkill(client, uri);
+    print(
+      io,
+      flags,
+      {
+        schema: "mcp-inspector/skills-get@1",
+        server: clientServer(client),
+        uri: skill.uri,
+        skill,
+      },
+      skillText(skill),
+    );
+    return 0;
+  } finally {
+    await close();
+  }
+}
+
+async function skillsDirectory(
+  server: string | undefined,
+  flags: Record<string, FlagValue>,
+  io: CliIO,
+): Promise<number> {
+  const spec = parseServerSpec(server, flagStrings(flags, "header"));
+  const uri = flagStringFlag(flags, "uri");
+  if (!uri) {
+    throw new UsageError("Missing --uri <skill://…/>.");
+  }
+  const { client, close } = await connectClient(spec);
+
+  try {
+    const resources = await readServerSkillDirectory(client, uri);
+    print(
+      io,
+      flags,
+      {
+        schema: "mcp-inspector/skills-directory@1",
+        server: clientServer(client),
+        uri,
+        resources,
+      },
+      skillDirectoryText(uri, resources),
     );
     return 0;
   } finally {

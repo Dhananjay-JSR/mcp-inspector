@@ -842,12 +842,50 @@ try {
     const referenceText = await card.locator(".skill-content").innerText().catch(() => "");
     t.ok("reads a skill reference file", referenceShown, referenceText.slice(0, 100));
 
+    await card.getByRole("button", { name: "List directory /", exact: true }).click();
+    let rootListingShown = false;
+    try {
+      await card
+        .locator(".skill-content")
+        .filter({ hasText: /references\// })
+        .waitFor({ timeout: 10000 });
+      rootListingShown = true;
+    } catch {}
+    const rootListing = await card.locator(".skill-content").innerText().catch(() => "");
+    t.ok(
+      "lists the skill root directory",
+      rootListingShown && /SKILL\.md/.test(rootListing) && /inode\/directory/.test(rootListing),
+      rootListing.replace(/\n/g, " ").slice(0, 140),
+    );
+
+    await card.getByRole("button", { name: "List directory references/", exact: true }).click();
+    let referenceListingShown = false;
+    try {
+      await card
+        .locator(".skill-content")
+        .filter({ hasText: "guide.md" })
+        .waitFor({ timeout: 10000 });
+      referenceListingShown = true;
+    } catch {}
+    const referenceListing = await card.locator(".skill-content").innerText().catch(() => "");
+    t.ok(
+      "lists a nested skill directory",
+      referenceListingShown && /skill:\/\/dice-guide\/references\/guide\.md/.test(referenceListing),
+      referenceListing.replace(/\n/g, " ").slice(0, 140),
+    );
+
     await form.locator("#protocolToggle").click();
     await form.locator("#protocolHierarchyButton").click().catch(() => {});
     await page.waitForTimeout(800);
     const protocol = await form.locator("#protocolList").innerText().catch(() => "");
     t.match("protocol drawer records skills/list", protocol, /skills\/list/);
+    t.match("protocol drawer records skills/get", protocol, /skills\/get/);
     t.match("protocol drawer records the skill file read", protocol, /resources\/read/);
+    t.match(
+      "protocol drawer records the skill directory read",
+      protocol,
+      /resources\/directory\/read/,
+    );
     await form.locator("#protocolDrawer").getByRole("button", { name: "Close" }).click().catch(() => {});
 
     await t.shot("skills");

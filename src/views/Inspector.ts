@@ -80,6 +80,9 @@ export class MCPInspectorPanel {
                     case 'readSkill':
                         await this.handleReadSkill(message.data);
                         break;
+                    case 'readSkillDirectory':
+                        await this.handleReadSkillDirectory(message.data);
+                        break;
                     case 'viewEvent':
                         this.recordViewEvent(message.data);
                         break;
@@ -230,6 +233,7 @@ export class MCPInspectorPanel {
 						success: true,
 						tools: this.rememberTools(result.tools),
 						skills: result.skills ?? [],
+						skillsDirectoryRead: result.skillsDirectoryRead ?? false,
 						...(result.skillsError ? { skillsError: result.skillsError } : {})
 					}
 				});
@@ -302,6 +306,7 @@ export class MCPInspectorPanel {
 						success: true,
 						tools: this.rememberTools(result.tools),
 						skills: result.skills ?? [],
+						skillsDirectoryRead: result.skillsDirectoryRead ?? false,
 						...(result.skillsError ? { skillsError: result.skillsError } : {}),
 						transport: result.transport
 					}
@@ -499,6 +504,29 @@ export class MCPInspectorPanel {
 		this._panel.webview.postMessage({
 			command: 'skillFile',
 			data: { uri, ref: data?.ref ?? '', ...result },
+		});
+		void this.postProtocol();
+	}
+
+	private async handleReadSkillDirectory(data: any) {
+		const uri = typeof data?.uri === 'string' ? data.uri : '';
+		const directoryUri = typeof data?.directoryUri === 'string' ? data.directoryUri : '';
+		if (!this._mcpClient || !uri || !directoryUri) {
+			this._panel.webview.postMessage({
+				command: 'skillDirectory',
+				data: {
+					uri,
+					directoryUri,
+					success: false,
+					error: 'Not connected to MCP server',
+				},
+			});
+			return;
+		}
+		const result = await this._mcpClient.readSkillDirectory(directoryUri);
+		this._panel.webview.postMessage({
+			command: 'skillDirectory',
+			data: { ...result, uri, directoryUri },
 		});
 		void this.postProtocol();
 	}

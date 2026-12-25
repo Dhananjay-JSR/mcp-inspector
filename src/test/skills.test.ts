@@ -5,6 +5,15 @@ import { MCPClient } from "../transport/MCPTransport";
 const fixture = (name: string) =>
 	path.resolve(__dirname, "../../fixtures", name, "server.mjs");
 
+const successfulMethods = (client: MCPClient) =>
+	client
+		.getRecording()
+		.events.filter(
+			(event) => event.channel === "server" && event.dir === "out",
+		)
+		.map((event) => (event.msg as { method?: string }).method)
+		.filter((method): method is string => typeof method === "string");
+
 suite("MCP Skills", () => {
 	test("lists and verifies skills over stdio", async function () {
 		this.timeout(20000);
@@ -14,6 +23,7 @@ suite("MCP Skills", () => {
 			const connection = await client.connectToStdio("node", fixture("skills-dice"));
 			assert.strictEqual(connection.success, true, connection.error);
 			assert.strictEqual(connection.skillsError, undefined);
+			assert.strictEqual(connection.skillsDirectoryRead, true);
 			assert.ok(connection.skills, "the connection should report skills");
 
 			const skill = connection.skills!.find(
@@ -49,6 +59,60 @@ suite("MCP Skills", () => {
 			const missing = await client.readSkill(skill.uri, "references/missing.md");
 			assert.strictEqual(missing.success, false);
 			assert.ok(missing.error, "an unlisted file should fail");
+
+			const methods = successfulMethods(client);
+			assert.ok(methods.includes("skills/get"), "reading a skill gets its entry");
+			assert.ok(methods.includes("resources/read"), "reading a skill reads its file");
+		} finally {
+			await client.disconnect();
+		}
+	});
+
+	test("reads skill directories over stdio", async function () {
+		this.timeout(20000);
+		const client = new MCPClient();
+
+		try {
+			const connection = await client.connectToStdio("node", fixture("skills-dice"));
+			assert.strictEqual(connection.success, true, connection.error);
+
+			const root = await client.readSkillDirectory("skill://dice-guide/");
+			assert.strictEqual(root.success, true, root.error);
+			assert.strictEqual(root.uri, "skill://dice-guide/");
+			assert.deepStrictEqual(
+				root.resources?.map((resource) => ({
+					uri: resource.uri,
+					name: resource.name,
+					mimeType: resource.mimeType,
+				})),
+				[
+					{
+						uri: "skill://dice-guide/SKILL.md",
+						name: "SKILL.md",
+						mimeType: "text/markdown",
+					},
+					{
+						uri: "skill://dice-guide/references/",
+						name: "references",
+						mimeType: "inode/directory",
+					},
+				],
+			);
+
+			const references = await client.readSkillDirectory("skill://dice-guide/references/");
+			assert.strictEqual(references.success, true, references.error);
+			assert.deepStrictEqual(
+				references.resources?.map((resource) => resource.uri),
+				["skill://dice-guide/references/guide.md"],
+			);
+
+			const missing = await client.readSkillDirectory("skill://dice-guide/missing/");
+			assert.strictEqual(missing.success, false);
+			assert.ok(missing.error, "an unknown directory should fail");
+
+			assert.ok(
+				successfulMethods(client).includes("resources/directory/read"),
+			);
 		} finally {
 			await client.disconnect();
 		}
@@ -72,7 +136,7 @@ suite("MCP Skills", () => {
 		}
 	});
 
-	test("servers without the extension report no skills", async function () {
+	test("servers without the extension report no skills or directories", async function () {
 		this.timeout(20000);
 		const client = new MCPClient();
 
@@ -80,16 +144,25 @@ suite("MCP Skills", () => {
 			const connection = await client.connectToStdio("node", fixture("good-dice"));
 			assert.strictEqual(connection.success, true, connection.error);
 			assert.deepStrictEqual(connection.skills, []);
+			assert.strictEqual(connection.skillsDirectoryRead, false);
 			assert.strictEqual(connection.skillsError, undefined);
+
+			const directory = await client.readSkillDirectory("skill://dice-guide/");
+			assert.strictEqual(directory.success, false);
+			assert.match(directory.error ?? "", /does not support the MCP Skills extension/);
 		} finally {
 			await client.disconnect();
 		}
 	});
 
-	test("readSkill reports when not connected", async () => {
+	test("readSkill and readSkillDirectory report when not connected", async () => {
 		const client = new MCPClient();
-		const result = await client.readSkill("skill://dice-guide/SKILL.md");
-		assert.strictEqual(result.success, false);
-		assert.strictEqual(result.error, "Not connected to any transport");
+		const file = await client.readSkill("skill://dice-guide/SKILL.md");
+		assert.strictEqual(file.success, false);
+		assert.strictEqual(file.error, "Not connected to any transport");
+
+		const directory = await client.readSkillDirectory("skill://dice-guide/");
+		assert.strictEqual(directory.success, false);
+		assert.strictEqual(directory.error, "Not connected to any transport");
 	});
 });

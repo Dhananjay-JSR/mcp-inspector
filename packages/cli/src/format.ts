@@ -95,6 +95,37 @@ export function skillsText(
     .join("\n");
 }
 
+export function skillText(skill: {
+  uri?: string;
+  frontmatter?: { name?: string; description?: string };
+}): string {
+  return skillsText([skill]);
+}
+
+export function skillDirectoryText(
+  uri: string,
+  resources: Array<{
+    uri?: string;
+    name?: string;
+    mimeType?: string;
+    size?: number;
+  }>,
+): string {
+  const lines = [uri];
+  if (resources.length === 0) {
+    lines.push("  (empty directory)");
+  }
+  for (const resource of resources) {
+    const isDirectory = resource.mimeType === "inode/directory";
+    const rawName = resource.name ?? resource.uri ?? "(unnamed)";
+    const name =
+      rawName + (isDirectory && !rawName.endsWith("/") ? "/" : "");
+    const details = [resource.uri, resource.mimeType].filter(Boolean).join(" · ");
+    lines.push(`  ${name}${details ? `  ${details}` : ""}`);
+  }
+  return lines.join("\n");
+}
+
 export function bodyText(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }

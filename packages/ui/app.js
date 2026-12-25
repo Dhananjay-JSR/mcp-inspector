@@ -382,6 +382,7 @@ function transportName(transport) {
 let connectedTools = [];
 let connectedSkills = [];
 let skillsError = '';
+let skillsDirectoryRead = false;
 let connectedTransport = '';
 let lastAppsResult = null;
 let executions = [];
@@ -810,7 +811,7 @@ function protocolGroup(entry) {
 		if (method === 'skills/list' || method === 'skills/get') {
 			return 'Skill loading';
 		}
-		if (method === 'resources/read') {
+		if (method === 'resources/read' || method === 'resources/directory/read') {
 			return 'Resource loading';
 		}
 		if (method === 'tools/call') {
@@ -829,7 +830,7 @@ function protocolGroup(entry) {
 	) {
 		return 'Tool execution';
 	}
-	if (method === 'resources/read') {
+	if (method === 'resources/read' || method === 'resources/directory/read') {
 		return 'Resource loading';
 	}
 	if (method === 'ui/message' || method === 'ui/update-model-context') {
@@ -1083,8 +1084,12 @@ function renderApps(uri, executionId) {
 	send('renderApp', { uri, target: 'inline', executionId });
 }
 
+function skillRoot(skill) {
+	return skill.uri.endsWith('/SKILL.md') ? skill.uri.slice(0, -'/SKILL.md'.length) : skill.uri;
+}
+
 function skillFileLabel(skill, uri) {
-	const root = skill.uri.endsWith('/SKILL.md') ? skill.uri.slice(0, -'/SKILL.md'.length) : skill.uri;
+	const root = skillRoot(skill);
 	if (uri === skill.uri) {
 		return 'SKILL.md';
 	}
@@ -1094,6 +1099,38 @@ function skillFileLabel(skill, uri) {
 	return uri;
 }
 
+function skillDirectoryLabel(skill, uri) {
+	const rootDir = skillRoot(skill) + '/';
+	if (uri === rootDir) {
+		return '/';
+	}
+	if (uri.startsWith(rootDir)) {
+		return uri.slice(rootDir.length);
+	}
+	return uri;
+}
+
+function skillDirectories(skill) {
+	const rootDir = skillRoot(skill) + '/';
+	const dirs = [rootDir];
+	const resources = Array.isArray(skill.resources) ? skill.resources : [];
+	for (const resource of resources) {
+		if (typeof resource.uri !== 'string' || !resource.uri.startsWith(rootDir)) {
+			continue;
+		}
+		const parts = resource.uri.slice(rootDir.length).split('/');
+		parts.pop();
+		let current = rootDir;
+		for (const part of parts) {
+			current += part + '/';
+			if (!dirs.includes(current)) {
+				dirs.push(current);
+			}
+		}
+	}
+	return dirs;
+}
+
 function readSkillFile(skillUri, ref, card) {
 	const content = card && card.querySelector('.skill-content');
 	if (content) {
@@ -1101,6 +1138,30 @@ function readSkillFile(skillUri, ref, card) {
 		content.textContent = 'Reading…';
 	}
 	send('readSkill', { uri: skillUri, ref: ref || undefined });
+}
+
+function readSkillDirectory(skill, directoryUri, card) {
+	const content = card && card.querySelector('.skill-content');
+	if (content) {
+		content.hidden = false;
+		content.textContent = 'Listing…';
+	}
+	send('readSkillDirectory', { uri: skill.uri, directoryUri });
+}
+
+function skillDirectoryText(data) {
+	const resources = Array.isArray(data.resources) ? data.resources : [];
+	const lines = [data.directoryUri || data.uri || 'Directory'];
+	if (resources.length === 0) {
+		lines.push('  (empty directory)');
+	}
+	for (const resource of resources) {
+		const isDirectory = resource.mimeType === 'inode/directory';
+		const name = resource.name + (isDirectory && !resource.name.endsWith('/') ? '/' : '');
+		const details = [resource.uri, resource.mimeType].filter(Boolean).join(' · ');
+		lines.push('  ' + name + (details ? '  ' + details : ''));
+	}
+	return lines.join('\n');
 }
 
 function renderSkillsPanel() {
@@ -1175,11 +1236,30 @@ function renderSkillsPanel() {
 			files.append(row);
 		}
 
+		const directories = document.createElement('div');
+		directories.className = 'skill-files skill-dirs';
+		if (skillsDirectoryRead) {
+			for (const directoryUri of skillDirectories(skill)) {
+				const row = document.createElement('div');
+				row.className = 'skill-file-row skill-dir-row';
+				const label = skillDirectoryLabel(skill, directoryUri);
+				const name = document.createElement('code');
+				name.textContent = label;
+				const listButton = document.createElement('button');
+				listButton.type = 'button';
+				listButton.textContent = 'List';
+				listButton.setAttribute('aria-label', 'List directory ' + label);
+				listButton.addEventListener('click', () => readSkillDirectory(skill, directoryUri, card));
+				row.append(name, listButton);
+				directories.append(row);
+			}
+		}
+
 		const content = document.createElement('pre');
 		content.className = 'skill-content';
 		content.hidden = true;
 
-		card.append(header, description, files, content);
+		card.append(header, description, files, ...(skillsDirectoryRead ? [directories] : []), content);
 		list.append(card);
 	}
 }
@@ -1240,6 +1320,7 @@ onAny(message => {
 				connectedTools = [];
 				connectedSkills = [];
 				skillsError = '';
+				skillsDirectoryRead = false;
 				connectedTransport = '';
 				executions = [];
 				protocolEvents = [];
@@ -1254,6 +1335,7 @@ onAny(message => {
 				connectedTools = tools;
 				connectedSkills = message.data.skills || [];
 				skillsError = message.data.skillsError || '';
+				skillsDirectoryRead = message.data.skillsDirectoryRead === true;
 				connectedTransport = message.data.transport ? transportName(message.data.transport) : '';
 				lastAppsResult = null;
 				executions = [];
@@ -1327,6 +1409,9 @@ onAny(message => {
 			const data = message.data || {};
 			connectedSkills = data.skills || [];
 			skillsError = data.skillsError || '';
+			if (typeof data.skillsDirectoryRead === 'boolean') {
+				skillsDirectoryRead = data.skillsDirectoryRead;
+			}
 			renderSkillsPanel();
 			break;
 		}
@@ -1344,6 +1429,19 @@ onAny(message => {
 				} else {
 					content.textContent = 'Read failed: ' + (data.error || 'Unknown error');
 				}
+			}
+			break;
+		}
+		case 'skillDirectory': {
+			const data = message.data || {};
+			const card = Array.from(document.querySelectorAll('.skill-card'))
+				.find(element => element.dataset.skillUri === data.uri);
+			const content = card && card.querySelector('.skill-content');
+			if (content) {
+				content.hidden = false;
+				content.textContent = data.success
+					? skillDirectoryText(data)
+					: 'Directory read failed: ' + (data.error || 'Unknown error');
 			}
 			break;
 		}

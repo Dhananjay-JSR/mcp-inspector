@@ -1186,6 +1186,12 @@ pre {
 	margin-top: 8px;
 }
 
+.skill-dirs {
+	padding-top: 4px;
+	margin-top: 4px;
+	border-top: 1px dashed var(--vscode-widget-border, #8884);
+}
+
 .skill-file-row {
 	display: flex;
 	align-items: center;

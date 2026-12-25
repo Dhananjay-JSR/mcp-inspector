@@ -40,7 +40,41 @@ const skill = {
 };
 
 export const SKILL_URI = skill.uri;
+export const SKILL_DIRECTORY_URI = `${base}/`;
 export const SKILL_REFERENCE_URI = `${base}/references/guide.md`;
+export const SKILL_REFERENCE_DIRECTORY_URI = `${base}/references/`;
+
+const reference = filesByUri.get(SKILL_REFERENCE_URI);
+const manifest = filesByUri.get(SKILL_URI);
+const directories = new Map([
+  [
+    SKILL_DIRECTORY_URI,
+    [
+      {
+        uri: manifest.uri,
+        name: "SKILL.md",
+        mimeType: "text/markdown",
+        size: manifest.size,
+      },
+      {
+        uri: SKILL_REFERENCE_DIRECTORY_URI,
+        name: "references",
+        mimeType: "inode/directory",
+      },
+    ],
+  ],
+  [
+    SKILL_REFERENCE_DIRECTORY_URI,
+    [
+      {
+        uri: reference.uri,
+        name: "guide.md",
+        mimeType: "text/markdown",
+        size: reference.size,
+      },
+    ],
+  ],
+]);
 
 const TOOL = {
   name: "roll_dice",
@@ -59,7 +93,9 @@ export function handle(method, params = {}) {
         capabilities: {
           tools: {},
           resources: {},
-          extensions: { "io.modelcontextprotocol/skills": {} },
+          extensions: {
+            "io.modelcontextprotocol/skills": { directoryRead: true },
+          },
         },
         serverInfo: { name: "skills-dice", version: "1.0.0" },
       };
@@ -86,6 +122,13 @@ export function handle(method, params = {}) {
       return {
         contents: [{ uri: file.uri, mimeType: "text/markdown", text: file.text }],
       };
+    }
+    case "resources/directory/read": {
+      const members = directories.get(params.uri);
+      if (!members) {
+        throw new Error(`Unknown directory: ${params.uri}`);
+      }
+      return { resources: members };
     }
     case "skills/list":
       return { skills: [skill] };

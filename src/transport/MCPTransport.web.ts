@@ -14,7 +14,7 @@ import type {
   StreamableHTTPClientTransportOptions,
 } from "@modelcontextprotocol/client";
 import { WebOAuthCallback } from "../auth/oauth.web";
-import { getServerSkill, listServerSkills, readServerSkillFile, SecretStorageOAuthProvider, supportsOAuth } from "@dhananjay-jsr/mcp-inspector-core";
+import { getServerSkill, listServerSkills, readServerSkillDirectory, readServerSkillFile, SecretStorageOAuthProvider, supportsOAuth } from "@dhananjay-jsr/mcp-inspector-core";
 import { DEFAULT_CLIENT_INFO, describeError, describeOAuthBootstrapFailure, isOAuthDiscoveryFailure, noopNotifier } from "@dhananjay-jsr/mcp-inspector-core";
 import type { TlsConfig } from "@dhananjay-jsr/mcp-inspector-core/transport";
 import {
@@ -38,6 +38,7 @@ import type {
   Notifier,
   SecretStore,
   Skill,
+  SkillDirectoryResult,
   SkillReadResult,
   Tool,
   ToolResult,
@@ -104,6 +105,7 @@ export class MCPClient implements IMCPClient {
   private transport: SSEClientTransport | StreamableHTTPClientTransport | null = null;
   private tools: Tool[] = [];
   private skills: Skill[] = [];
+  private skillsDirectoryRead = false;
   private recording: Recording = createRecording();
 
   constructor(
@@ -142,11 +144,12 @@ export class MCPClient implements IMCPClient {
       this.tools = toolsResult.tools.map(toTool);
       const skillListing = await listServerSkills(this.mcp);
       this.skills = skillListing.skills;
+      this.skillsDirectoryRead = skillListing.directoryRead;
 
       this.notifier.info(
         `Connected to MCP server via SSE with ${this.tools.length} tools`,
       );
-      return { success: true, tools: this.tools, skills: this.skills, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
+      return { success: true, tools: this.tools, skills: this.skills, skillsDirectoryRead: this.skillsDirectoryRead, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
     } catch (error) {
       if (isUnauthorized(error)) {
         return { success: false, authRequired: true, error: "This server requires sign-in.", kind: "auth" };
@@ -183,11 +186,12 @@ export class MCPClient implements IMCPClient {
       this.tools = toolsResult.tools.map(toTool);
       const skillListing = await listServerSkills(this.mcp);
       this.skills = skillListing.skills;
+      this.skillsDirectoryRead = skillListing.directoryRead;
 
       this.notifier.info(
         `Connected to MCP server via Streamable HTTP with ${this.tools.length} tools`,
       );
-      return { success: true, tools: this.tools, skills: this.skills, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
+      return { success: true, tools: this.tools, skills: this.skills, skillsDirectoryRead: this.skillsDirectoryRead, ...(skillListing.error ? { skillsError: skillListing.error } : {}) };
     } catch (error) {
       if (isUnauthorized(error)) {
         return { success: false, authRequired: true, error: "This server requires sign-in.", kind: "auth" };
@@ -426,6 +430,7 @@ export class MCPClient implements IMCPClient {
       throw new Error(listing.error);
     }
     this.skills = listing.skills;
+    this.skillsDirectoryRead = listing.directoryRead;
     return this.skills;
   }
 
@@ -434,22 +439,38 @@ export class MCPClient implements IMCPClient {
       return { success: false, error: "Not connected to any transport" };
     }
     try {
-      let skill = this.skills.find((candidate) => candidate.uri === uri);
-      if (!skill) {
-        const fetched = await getServerSkill(this.mcp, uri);
-        this.skills = [
-          ...this.skills.filter((candidate) => candidate.uri !== fetched.uri),
-          fetched,
-        ];
-        skill = fetched;
-      }
+      // Fetch the entry again so the read verifies against the server's
+      // current resource list, not only the listing cached at connect.
+      const skill = await getServerSkill(this.mcp, uri);
+      this.skills = [
+        ...this.skills.filter((candidate) => candidate.uri !== skill.uri),
+        skill,
+      ];
       const file = await readServerSkillFile(this.mcp, skill, ref);
       return { success: true, file };
     } catch (error) {
       const failure = describeError(error, null, { fallbackKind: "protocol" });
       return {
         success: false,
-        error: failure.message,
+        error: error instanceof Error ? error.message : failure.message,
+        details: failure.details,
+        kind: failure.kind,
+      };
+    }
+  }
+
+  async readSkillDirectory(uri: string): Promise<SkillDirectoryResult> {
+    if (!this.transport) {
+      return { success: false, error: "Not connected to any transport" };
+    }
+    try {
+      const resources = await readServerSkillDirectory(this.mcp, uri);
+      return { success: true, uri, resources };
+    } catch (error) {
+      const failure = describeError(error, null, { fallbackKind: "protocol" });
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : failure.message,
         details: failure.details,
         kind: failure.kind,
       };
@@ -462,6 +483,7 @@ export class MCPClient implements IMCPClient {
       this.transport = null;
       this.tools = [];
       this.skills = [];
+      this.skillsDirectoryRead = false;
       this.recording = createRecording();
     }
   }

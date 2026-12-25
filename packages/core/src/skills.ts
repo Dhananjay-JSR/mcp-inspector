@@ -1,9 +1,11 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
-import type { Skill, SkillFileContent } from "./types";
+import type { Skill, SkillDirectoryEntry, SkillFileContent } from "./types";
 
 export interface ServerSkills {
   skills: Skill[];
+  /** The server declared the Skills extension's `directoryRead` capability. */
+  directoryRead: boolean;
   error?: string;
 }
 
@@ -16,14 +18,15 @@ export interface ServerSkills {
 export async function listServerSkills(mcp: Client): Promise<ServerSkills> {
   const client = new SkillsClient(mcp);
   if (!client.supported) {
-    return { skills: [] };
+    return { skills: [], directoryRead: false };
   }
   try {
     const { skills } = await client.list();
-    return { skills };
+    return { skills, directoryRead: client.directoryRead };
   } catch (error) {
     return {
       skills: [],
+      directoryRead: client.directoryRead,
       error: error instanceof Error ? error.message : "Could not list skills",
     };
   }
@@ -54,4 +57,24 @@ export async function readServerSkillFile(
     ...(file.frontmatter !== undefined ? { frontmatter: file.frontmatter } : {}),
     ...(file.body !== undefined ? { body: file.body } : {}),
   };
+}
+
+/**
+ * List the direct children of a skill directory (for example
+ * `skill://dice-guide/` or `skill://dice-guide/references/`). Gated by the
+ * server's `directoryRead` capability.
+ */
+export async function readServerSkillDirectory(
+  mcp: Client,
+  uri: string,
+): Promise<SkillDirectoryEntry[]> {
+  const client = new SkillsClient(mcp);
+  if (!client.supported) {
+    throw new Error("Server does not support the MCP Skills extension");
+  }
+  if (!client.directoryRead) {
+    throw new Error("Server does not advertise directoryRead for MCP Skills");
+  }
+  const { resources } = await client.readDirectory(uri);
+  return resources;
 }
