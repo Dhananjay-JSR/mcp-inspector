@@ -4,7 +4,7 @@
   "publisher": "DhananjaySenday",
   "icon": "resources/icon-black.png",
   "description": "Debug and test MCP (Model Context Protocol) servers and MCP Apps in VS Code — STDIO, Streamable HTTP/SSE, OAuth, mTLS, and VS Code for the Web.",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "license": "MIT",
   "packageManager": "yarn@1.22.22",
   "homepage": "https://dhananjay-jsr.github.io/mcp-inspector/",

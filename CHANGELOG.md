@@ -1,3 +1,13 @@
+## [1.1.0](https://github.com/Dhananjay-JSR/mcp-inspector/compare/v1.0.4...v1.1.0) (2026-12-25)
+
+### Features
+
+* add MCP Skills support to the inspector ([#75](https://github.com/Dhananjay-JSR/mcp-inspector/issues/75)) ([19470ad](https://github.com/Dhananjay-JSR/mcp-inspector/commit/19470adad2d69469935a3f8e09da47f221a1444c))
+
+### Bug Fixes
+
+* keep the signal halo centered on its node ([#80](https://github.com/Dhananjay-JSR/mcp-inspector/issues/80)) ([8c4c005](https://github.com/Dhananjay-JSR/mcp-inspector/commit/8c4c005459ec586c283e7a46341db30df0085641))
+
 ## [1.0.4](https://github.com/Dhananjay-JSR/mcp-inspector/compare/v1.0.3...v1.0.4) (2026-12-22)
 
 ### Bug Fixes
