@@ -126,6 +126,7 @@
     "lint:commits": "commitlint --from origin/main --to HEAD --verbose",
     "test": "vscode-test",
     "test:web": "yarn run compile-web && yarn run compile-web-tests && node scripts/test-web.mjs",
+    "e2e:cli": "node scripts/e2e-cli.mjs",
     "e2e:web": "node scripts/e2e.mjs --surface web",
     "e2e:desktop": "node scripts/e2e.mjs --surface desktop",
     "package": "vsce package",
